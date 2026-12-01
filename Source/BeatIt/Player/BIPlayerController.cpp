@@ -1,0 +1,84 @@
+#include "Player/BIPlayerController.h"
+
+#include "Character/BICharacterBase.h"
+#include "Game/BIGameState.h"
+#include "UI/BIHUDWidget.h"
+#include "UI/BIResultWidget.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogBIUI, Log, All);
+
+void ABIPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// 이전 판의 결과 화면에서 UI 모드로 바꿔 둔 입력을 게임 모드로 되돌린다.
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
+
+	if (!IsLocalController())
+	{
+		return; // 화면이 없는 컨트롤러(서버 쪽 원격 플레이어)는 UI를 띄우지 않는다.
+	}
+
+	if (ABIGameState* State = GetWorld()->GetGameState<ABIGameState>())
+	{
+		State->OnMatchEnded.AddDynamic(this, &ABIPlayerController::ShowResult);
+	}
+	else
+	{
+		UE_LOG(LogBIUI, Warning, TEXT("ABIGameState가 없어 결과 화면을 띄울 수 없음"));
+	}
+}
+
+void ABIPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+
+	if (UBIHUDWidget* HUD = GetOrCreateHUD())
+	{
+		HUD->SetPlayer(Cast<ABICharacterBase>(InPawn));
+	}
+}
+
+void ABIPlayerController::ShowBossHealth(ABICharacterBase* Boss)
+{
+	if (UBIHUDWidget* HUD = GetOrCreateHUD())
+	{
+		HUD->SetBoss(Boss);
+	}
+}
+
+UBIHUDWidget* ABIPlayerController::GetOrCreateHUD()
+{
+	if (HUDWidget || !IsLocalController())
+	{
+		return HUDWidget;
+	}
+	if (!HUDWidgetClass)
+	{
+		UE_LOG(LogBIUI, Warning, TEXT("HUDWidgetClass가 비어 있음 (BP_BIPlayerController에서 지정)"));
+		return nullptr;
+	}
+	HUDWidget = CreateWidget<UBIHUDWidget>(this, HUDWidgetClass);
+	HUDWidget->AddToViewport();
+	return HUDWidget;
+}
+
+void ABIPlayerController::ShowResult(bool bPlayerWon)
+{
+	if (!ResultWidgetClass)
+	{
+		UE_LOG(LogBIUI, Warning, TEXT("ResultWidgetClass가 비어 있음 (BP_BIPlayerController에서 지정)"));
+		return;
+	}
+
+	// 한 판에 한 번만 호출된다(GameState가 중복 방송을 막고, 재도전 시 레벨째 다시 만들어짐).
+	// HUD 위에 덮이도록 더 높은 ZOrder로 띄운다.
+	UBIResultWidget* ResultWidget = CreateWidget<UBIResultWidget>(this, ResultWidgetClass);
+	ResultWidget->SetResult(bPlayerWon);
+	ResultWidget->AddToViewport(/*ZOrder=*/10);
+
+	// 버튼을 누를 수 있게: 입력은 UI로만, 마우스 커서 표시.
+	SetInputMode(FInputModeUIOnly());
+	SetShowMouseCursor(true);
+}

@@ -1,0 +1,21 @@
+# Unreal: 빌드·캐시·로그 (다시 생성됨)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# IDE / 생성된 솔루션 (GenerateProjectFiles로 다시 생성)
+.vs/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.sdf
+*.VC.db
+*.opensdf
+
+# 저작권 음원: 저장소에 포함하지 않음 (로컬에서 별도 준비)
+Content/Michael_Jackson_-_Beat_It.uasset
+Content/BeatIt/Audio/SW_BeatIt.uasset

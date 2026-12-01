@@ -1,0 +1,46 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "BIPlayerController.generated.h"
+
+class ABICharacterBase;
+class UBIHUDWidget;
+class UBIResultWidget;
+
+/**
+ * 화면 UI 담당: 전투 HUD(체력바)와 경기 종료 결과 화면.
+ * (버튼 동작은 위젯이 GameMode를 직접 호출한다. 싱글 플레이 전제.)
+ */
+UCLASS()
+class BEATIT_API ABIPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	/** 보스 체력바에 연결한다(보스가 BeginPlay에서 호출). */
+	void ShowBossHealth(ABICharacterBase* Boss);
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void OnPossess(APawn* InPawn) override;
+
+	/** 전투 중 띄울 HUD(WBP_HUD 지정). */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
+	TSubclassOf<UBIHUDWidget> HUDWidgetClass;
+
+	/** 경기가 끝나면 띄울 결과 위젯(WBP_Result 지정). */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
+	TSubclassOf<UBIResultWidget> ResultWidgetClass;
+
+private:
+	/** HUD를 처음 요청받을 때 만들어 화면에 붙인다. 빙의·보스 등록 중 먼저 오는 쪽이 만든다. */
+	UBIHUDWidget* GetOrCreateHUD();
+
+	/** GameState의 OnMatchEnded에 연결. 결과 화면을 띄운다. */
+	UFUNCTION()
+	void ShowResult(bool bPlayerWon);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBIHUDWidget> HUDWidget;
+};
