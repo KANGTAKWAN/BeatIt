@@ -3,7 +3,6 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
-#include "Abilities/Tasks/AbilityTask_WaitDelay.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -44,6 +43,11 @@ void UBIAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, 
 	WaitInput->EventReceived.AddDynamic(this, &UBIAttackAbility::OnComboInput);
 	WaitInput->ReadyForActivation();
 
+	UAbilityTask_WaitGameplayEvent* WaitNext =
+		UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, BITags::Event_Attack_Next);
+	WaitNext->EventReceived.AddDynamic(this, &UBIAttackAbility::OnComboTransition);
+	WaitNext->ReadyForActivation();
+
 	// 몽타주 재생(첫 섹션부터), 끝나면 종료
 	UAbilityTask_PlayMontageAndWait* PlayMontage =
 		UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, AttackMontage);
@@ -52,73 +56,94 @@ void UBIAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, 
 	PlayMontage->OnInterrupted.AddDynamic(this, &UBIAttackAbility::OnMontageFinished);
 	PlayMontage->OnCancelled.AddDynamic(this, &UBIAttackAbility::OnMontageFinished);
 	PlayMontage->ReadyForActivation();
-
-	UnlinkSections();
 }
 
 void UBIAttackAbility::OnHitEvent(FGameplayEventData Payload)
 {
+	// 판정(누가 맞았나)과 피해(맞은 대상에게 무엇을 하나)를 나눈다.
+	const TArray<AActor*> Targets = FindHitTargets();
+	for (AActor* Target : Targets)
+	{
+		ApplyDamage(Target);
+	}
+}
+
+TArray<AActor*> UBIAttackAbility::FindHitTargets() const
+{
+	TArray<AActor*> Targets;
 	const AActor* Avatar = GetAvatarActorFromActorInfo();
 	UWorld* World = Avatar ? Avatar->GetWorld() : nullptr;
 	if (!World)
 	{
-		return;
+		return Targets;
 	}
 
-	// 캐릭터 앞쪽 구 범위 안의 Pawn을 모은다(자기 자신 제외).
-	const FVector Center = Avatar->GetActorLocation() + Avatar->GetActorForwardVector() * HitForwardOffset;
+	// 캐릭터 앞쪽 박스 범위 안의 Pawn을 모은다(자기 자신 제외).
+	// 박스는 Yaw만 따라 돌린다(Pitch/Roll이 섞여도 바닥과 평행하게 유지).
+	const FQuat BoxRotation = FRotator(0.f, Avatar->GetActorRotation().Yaw, 0.f).Quaternion();
+	const FVector Center = Avatar->GetActorLocation() + BoxRotation.GetForwardVector() * HitForwardOffset;
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BIAttackHit), /*bTraceComplex=*/false, Avatar);
-	World->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity,
-		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(HitRadius), Params);
+	World->OverlapMultiByObjectType(Overlaps, Center, BoxRotation,
+		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeBox(HitBoxExtent), Params);
 
 	// 판정 범위 확인용(Shipping 빌드에서는 자동으로 빠진다).
-	DrawDebugSphere(World, Center, HitRadius, 16, Overlaps.IsEmpty() ? FColor::White : FColor::Red, false, 1.f);
+	DrawDebugBox(World, Center, HitBoxExtent, BoxRotation, Overlaps.IsEmpty() ? FColor::White : FColor::Red, false, 1.f);
 
-	if (!DamageEffect)
-	{
-		return;
-	}
-	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
-	TSet<const AActor*> AlreadyHit; // 캡슐·메시가 둘 다 걸려도 한 번만 때린다.
+	// 오버랩 결과는 컴포넌트 단위라 캡슐·메시가 둘 다 걸리면 같은 액터가 두 번 나온다. 액터 단위로 한 번씩만 담는다.
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
-		const AActor* Target = Overlap.GetActor();
-		if (!Target || AlreadyHit.Contains(Target))
+		if (AActor* Target = Overlap.GetActor())
 		{
-			continue;
+			Targets.AddUnique(Target);
 		}
-		AlreadyHit.Add(Target);
-
-		UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
-		if (!TargetASC)
-		{
-			continue;
-		}
-		// Spec = GE + 이번 적용에만 쓰는 값. 피해량은 음수로 넘겨 Health에 더한다(Add).
-		FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(DamageEffect, GetAbilityLevel());
-		Spec.Data->SetSetByCallerMagnitude(BITags::Data_Damage, -Damage);
-		SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC);
 	}
+	return Targets;
+}
+
+void UBIAttackAbility::ApplyDamage(AActor* Target) const
+{
+	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
+	UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
+	if (!DamageEffect || !SourceASC || !TargetASC)
+	{
+		return; // 피해 GE 미지정, 또는 ASC가 없어 피해를 받을 수 없는 대상
+	}
+	// Spec = GE + 이번 적용에만 쓰는 값. 피해량은 음수로 넘겨 Health에 더한다(Add).
+	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(DamageEffect, GetAbilityLevel());
+	Spec.Data->SetSetByCallerMagnitude(BITags::Data_Damage, -Damage);
+	SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC);
 }
 
 void UBIAttackAbility::OnComboInput(FGameplayEventData Payload)
 {
-	if (!ReserveNextSection())
+	// 예약만 한다. 실제로 넘어가는 시점은 몽타주의 Next 노티파이가 정한다.
+	const UAnimInstance* AnimInstance = GetAnimInstance();
+	if (!AnimInstance || !PendingSection.IsNone())
 	{
-		return;
+		return; // 이번 타에서 이미 예약함
 	}
-	// 회수 동작 도중(현재 섹션 끝 - ComboBlendTime)까지 기다렸다가 넘어간다.
-	// WaitDelay도 AbilityTask라 기다리는 중에 Ability가 끝나면 함께 정리된다.
-	const float Delay = GetSecondsUntilComboBlend();
-	if (Delay <= 0.f)
+	// 이미 블렌드 아웃 중이면 활성 인스턴스가 없어 섹션 이름이 None → INDEX_NONE.
+	const int32 CurrentIndex = AttackMontage->GetSectionIndex(AnimInstance->Montage_GetCurrentSection(AttackMontage));
+	if (CurrentIndex == INDEX_NONE || CurrentIndex + 1 >= AttackMontage->GetNumSections())
 	{
-		GoToPendingSection();
-		return;
+		return; // 마지막 타
 	}
-	UAbilityTask_WaitDelay* Wait = UAbilityTask_WaitDelay::WaitDelay(this, Delay);
-	Wait->OnFinish.AddDynamic(this, &UBIAttackAbility::GoToPendingSection);
-	Wait->ReadyForActivation();
+	PendingSection = AttackMontage->GetSectionName(CurrentIndex + 1);
+}
+
+void UBIAttackAbility::OnComboTransition(FGameplayEventData Payload)
+{
+	UAnimInstance* AnimInstance = GetAnimInstance();
+	if (!AnimInstance || PendingSection.IsNone())
+	{
+		return; // 예약 없음: 섹션 끝까지 재생되고 몽타주가 끝난다.
+	}
+	// 점프 직전 자세를 기억했다가 ComboBlendTime 동안 새 자세로 서서히 수렴시킨다.
+	// AnimBP의 Inertialization 노드가 이 요청을 처리한다(노드가 없으면 그냥 툭 바뀐다).
+	AnimInstance->RequestSlotGroupInertialization(AttackMontage->GetGroupName(), ComboBlendTime);
+	AnimInstance->Montage_JumpToSection(PendingSection, AttackMontage);
+	PendingSection = NAME_None;
 }
 
 void UBIAttackAbility::OnMontageFinished()
@@ -131,69 +156,5 @@ void UBIAttackAbility::OnMontageFinished()
 UAnimInstance* UBIAttackAbility::GetAnimInstance() const
 {
 	return CurrentActorInfo ? CurrentActorInfo->GetAnimInstance() : nullptr;
-}
-
-void UBIAttackAbility::UnlinkSections() const
-{
-	// 몽타주 에디터는 섹션을 기본으로 줄줄이 이어 둔다(Attack1 → Attack2 → …).
-	// 그대로 두면 한 번만 눌러도 끝까지 재생되므로, 재생 중인 인스턴스에서 연결을 끊는다.
-	UAnimInstance* AnimInstance = GetAnimInstance();
-	if (!AnimInstance)
-	{
-		return;
-	}
-	for (int32 Index = 0; Index < AttackMontage->GetNumSections(); ++Index)
-	{
-		AnimInstance->Montage_SetNextSection(AttackMontage->GetSectionName(Index), NAME_None, AttackMontage);
-	}
-}
-
-bool UBIAttackAbility::ReserveNextSection()
-{
-	const UAnimInstance* AnimInstance = GetAnimInstance();
-	if (!AnimInstance || !PendingSection.IsNone())
-	{
-		return false; // 이번 타에서 이미 예약함
-	}
-	// 이미 블렌드 아웃 중이면 활성 인스턴스가 없어 섹션 이름이 None → INDEX_NONE.
-	const int32 CurrentIndex = AttackMontage->GetSectionIndex(AnimInstance->Montage_GetCurrentSection(AttackMontage));
-	if (CurrentIndex == INDEX_NONE || CurrentIndex + 1 >= AttackMontage->GetNumSections())
-	{
-		return false; // 마지막 타
-	}
-	PendingSection = AttackMontage->GetSectionName(CurrentIndex + 1);
-	return true;
-}
-
-float UBIAttackAbility::GetSecondsUntilComboBlend() const
-{
-	const UAnimInstance* AnimInstance = GetAnimInstance();
-	if (!AnimInstance)
-	{
-		return 0.f;
-	}
-	const int32 CurrentIndex = AttackMontage->GetSectionIndex(AnimInstance->Montage_GetCurrentSection(AttackMontage));
-	float SectionStart = 0.f;
-	float SectionEnd = 0.f;
-	AttackMontage->GetSectionStartAndEndTime(CurrentIndex, SectionStart, SectionEnd);
-
-	// 몽타주 시간 → 실제 초(재생 속도 반영). 0으로 나누지 않게 최소값을 둔다.
-	const float PlayRate = FMath::Max(AnimInstance->Montage_GetPlayRate(AttackMontage), UE_KINDA_SMALL_NUMBER);
-	const float SecondsToSectionEnd = (SectionEnd - AnimInstance->Montage_GetPosition(AttackMontage)) / PlayRate;
-	return SecondsToSectionEnd - ComboBlendTime;
-}
-
-void UBIAttackAbility::GoToPendingSection()
-{
-	UAnimInstance* AnimInstance = GetAnimInstance();
-	if (!AnimInstance || PendingSection.IsNone())
-	{
-		return;
-	}
-	// 점프 직전 자세를 기억했다가 ComboBlendTime 동안 새 자세로 서서히 수렴시킨다.
-	// AnimBP의 Inertialization 노드가 이 요청을 처리한다(노드가 없으면 그냥 툭 바뀐다).
-	AnimInstance->RequestSlotGroupInertialization(AttackMontage->GetGroupName(), ComboBlendTime);
-	AnimInstance->Montage_JumpToSection(PendingSection, AttackMontage);
-	PendingSection = NAME_None;
 }
 #pragma endregion

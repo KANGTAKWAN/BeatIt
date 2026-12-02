@@ -13,4 +13,7 @@ namespace BITags
 
 	/** 공격 중에 공격 키를 다시 눌렀다(다음 타 연결). 캐릭터가 ASC로 보낸다. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Attack_Input);
+
+	/** 다음 타로 넘어갈 시점. 공격 몽타주 각 섹션의 회수 동작 중에 AnimNotify가 보낸다. */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Attack_Next);
 }
