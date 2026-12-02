@@ -8,15 +8,20 @@
 
 void UBIHUDWidget::SetPlayer(ABICharacterBase* Player)
 {
-	BindHealth(Player, PlayerHealthBar, PlayerHealthText);
+	BindAttributeBar(Player, UBIAttributeSet::GetHealthAttribute(), UBIAttributeSet::GetMaxHealthAttribute(),
+		PlayerHealthBar, PlayerHealthText);
+	BindAttributeBar(Player, UBIAttributeSet::GetStaminaAttribute(), UBIAttributeSet::GetMaxStaminaAttribute(),
+		PlayerStaminaBar, nullptr);
 }
 
 void UBIHUDWidget::SetBoss(ABICharacterBase* Boss)
 {
-	BindHealth(Boss, BossHealthBar, BossHealthText);
+	BindAttributeBar(Boss, UBIAttributeSet::GetHealthAttribute(), UBIAttributeSet::GetMaxHealthAttribute(),
+		BossHealthBar, BossHealthText);
 }
 
-void UBIHUDWidget::BindHealth(ABICharacterBase* Target, UProgressBar* Bar, UTextBlock* Text)
+void UBIHUDWidget::BindAttributeBar(ABICharacterBase* Target, const FGameplayAttribute& ValueAttribute,
+	const FGameplayAttribute& MaxAttribute, UProgressBar* Bar, UTextBlock* Text)
 {
 	UAbilitySystemComponent* ASC = Target ? Target->GetAbilitySystemComponent() : nullptr;
 	if (!ASC)
@@ -24,27 +29,31 @@ void UBIHUDWidget::BindHealth(ABICharacterBase* Target, UProgressBar* Bar, UText
 		return;
 	}
 
-	// 사망 판정(ABICharacterBase)과 같은 델리게이트를 UI도 구독한다. 구독자는 여럿이어도 된다.
+	// 사망 판정·스태미나 회복과 같은 델리게이트를 UI도 구독한다. 구독자는 여럿이어도 된다.
 	// 초기화 GE가 아직 안 들어갔어도, 들어가는 순간 이 콜백이 불려 바가 채워진다.
-	for (const FGameplayAttribute& Attribute : { UBIAttributeSet::GetHealthAttribute(), UBIAttributeSet::GetMaxHealthAttribute() })
+	for (const FGameplayAttribute& Attribute : { ValueAttribute, MaxAttribute })
 	{
 		ASC->GetGameplayAttributeValueChangeDelegate(Attribute)
-			.AddUObject(this, &UBIHUDWidget::HandleHealthAttributeChanged, ASC, Bar, Text);
+			.AddUObject(this, &UBIHUDWidget::HandleAttributeChanged, ASC, ValueAttribute, MaxAttribute, Bar, Text);
 	}
-	Refresh(ASC, Bar, Text);
+	Refresh(ASC, ValueAttribute, MaxAttribute, Bar, Text);
 }
 
-void UBIHUDWidget::HandleHealthAttributeChanged(const FOnAttributeChangeData& Data,
-	UAbilitySystemComponent* ASC, UProgressBar* Bar, UTextBlock* Text)
+void UBIHUDWidget::HandleAttributeChanged(const FOnAttributeChangeData& Data, UAbilitySystemComponent* ASC,
+	FGameplayAttribute ValueAttribute, FGameplayAttribute MaxAttribute, UProgressBar* Bar, UTextBlock* Text)
 {
-	Refresh(ASC, Bar, Text);
+	Refresh(ASC, ValueAttribute, MaxAttribute, Bar, Text);
 }
 
-void UBIHUDWidget::Refresh(const UAbilitySystemComponent* ASC, UProgressBar* Bar, UTextBlock* Text)
+void UBIHUDWidget::Refresh(const UAbilitySystemComponent* ASC, const FGameplayAttribute& ValueAttribute,
+	const FGameplayAttribute& MaxAttribute, UProgressBar* Bar, UTextBlock* Text)
 {
-	const float Health = ASC->GetNumericAttribute(UBIAttributeSet::GetHealthAttribute());
-	const float MaxHealth = ASC->GetNumericAttribute(UBIAttributeSet::GetMaxHealthAttribute());
+	const float Value = ASC->GetNumericAttribute(ValueAttribute);
+	const float MaxValue = ASC->GetNumericAttribute(MaxAttribute);
 
-	Bar->SetPercent(MaxHealth > 0.f ? Health / MaxHealth : 0.f);
-	Text->SetText(FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), Health, MaxHealth)));
+	Bar->SetPercent(MaxValue > 0.f ? Value / MaxValue : 0.f);
+	if (Text)
+	{
+		Text->SetText(FText::FromString(FString::Printf(TEXT("%.0f / %.0f"), Value, MaxValue)));
+	}
 }

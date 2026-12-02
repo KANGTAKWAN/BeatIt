@@ -17,6 +17,11 @@ UBIAttackAbility::UBIAttackAbility()
 	// 캐릭터당 인스턴스 하나. 실행 중에 다시 TryActivate하면 거부된다(겹쳐 실행 방지).
 	// 엔진 기본값(InstancedPerExecution)은 실행마다 새 인스턴스라 공격이 겹쳐 돈다.
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+
+	// 약·강 공격이 같은 태그를 갖고, 실행 중에는 그 태그의 다른 Ability를 막는다.
+	// → 약공격 중 우클릭(강공격), 강공격 중 좌클릭(약공격)은 무시된다.
+	SetAssetTags(FGameplayTagContainer(BITags::Ability_Attack));
+	BlockAbilitiesWithTag.AddTag(BITags::Ability_Attack);
 }
 
 void UBIAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -138,6 +143,13 @@ void UBIAttackAbility::OnComboTransition(FGameplayEventData Payload)
 	if (!AnimInstance || PendingSection.IsNone())
 	{
 		return; // 예약 없음: 섹션 끝까지 재생되고 몽타주가 끝난다.
+	}
+	// 첫 타의 비용은 CommitAbility(ActivateAbility)에서 냈다. 이어지는 타마다 비용(Cost GE)을 다시 낸다.
+	// 부족하면 넘어가지 않고 지금 타로 끝낸다. 실제로 넘어가는 이 순간에 내야 헛돈이 빠지지 않는다.
+	if (!CommitAbilityCost(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo))
+	{
+		PendingSection = NAME_None;
+		return;
 	}
 	// 점프 직전 자세를 기억했다가 ComboBlendTime 동안 새 자세로 서서히 수렴시킨다.
 	// AnimBP의 Inertialization 노드가 이 요청을 처리한다(노드가 없으면 그냥 툭 바뀐다).

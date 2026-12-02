@@ -7,7 +7,9 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "GAS/BIAttributeSet.h"
 #include "GAS/BIGameplayTags.h"
+#include "TimerManager.h"
 #include "InputActionValue.h"
 
 ABIPlayerCharacter::ABIPlayerCharacter()
@@ -68,6 +70,7 @@ void ABIPlayerCharacter::BindInputActions(UEnhancedInputComponent* Input)
 	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &ABIPlayerCharacter::Look);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnJumpPressed);
 	Input->BindAction(AttackAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnAttackPressed);
+	Input->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnHeavyAttackPressed);
 }
 
 void ABIPlayerCharacter::Move(const FInputActionValue& Value)
@@ -104,6 +107,45 @@ void ABIPlayerCharacter::InitAbilitySystem()
 	{
 		AttackHandle = AbilitySystem->GiveAbility(FGameplayAbilitySpec(AttackAbility));
 	}
+	if (HeavyAttackAbility)
+	{
+		HeavyAttackHandle = AbilitySystem->GiveAbility(FGameplayAbilitySpec(HeavyAttackAbility));
+	}
+
+	// 스태미나: 줄어들 때마다 회복을 잠시 멈추고, 처음엔 바로 회복 GE를 건다.
+	AbilitySystem->GetGameplayAttributeValueChangeDelegate(UBIAttributeSet::GetStaminaAttribute())
+		.AddUObject(this, &ABIPlayerCharacter::HandleStaminaChanged);
+	StartStaminaRegen();
+}
+
+void ABIPlayerCharacter::HandleStaminaChanged(const FOnAttributeChangeData& Data)
+{
+	if (Data.NewValue >= Data.OldValue)
+	{
+		return; // 회복으로 늘어난 경우
+	}
+	// 썼다 → 회복 GE를 빼고, StaminaRegenDelay 뒤에 다시 건다(연달아 쓰면 타이머가 처음부터 다시 돈다).
+	if (StaminaRegenHandle.IsValid())
+	{
+		AbilitySystem->RemoveActiveGameplayEffect(StaminaRegenHandle);
+		StaminaRegenHandle.Invalidate();
+	}
+	if (StaminaRegenDelay <= 0.f)
+	{
+		StartStaminaRegen(); // SetTimer는 0초면 타이머를 지우기만 하므로 바로 건다.
+		return;
+	}
+	GetWorldTimerManager().SetTimer(StaminaRegenDelayTimer, this, &ABIPlayerCharacter::StartStaminaRegen, StaminaRegenDelay);
+}
+
+void ABIPlayerCharacter::StartStaminaRegen()
+{
+	if (!StaminaRegenEffect || StaminaRegenHandle.IsValid())
+	{
+		return;
+	}
+	const FGameplayEffectContextHandle Context = AbilitySystem->MakeEffectContext();
+	StaminaRegenHandle = AbilitySystem->ApplyGameplayEffectToSelf(StaminaRegenEffect->GetDefaultObject<UGameplayEffect>(), 1.f, Context);
 }
 
 void ABIPlayerCharacter::OnJumpPressed()
@@ -119,6 +161,13 @@ void ABIPlayerCharacter::OnAttackPressed()
 	AbilitySystem->HandleGameplayEvent(BITags::Event_Attack_Input, &Payload);
 
 	// ② 공격 중이 아니면: 1타 시작. 이미 실행 중이면 InstancedPerActor라 거부된다.
+	//    강공격 중이면 Ability.Attack 태그 차단으로 거부된다.
 	AbilitySystem->TryActivateAbility(AttackHandle);
+}
+
+void ABIPlayerCharacter::OnHeavyAttackPressed()
+{
+	// 어떤 공격이든 실행 중이면 Ability.Attack 태그 차단으로 거부된다.
+	AbilitySystem->TryActivateAbility(HeavyAttackHandle);
 }
 #pragma endregion

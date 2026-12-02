@@ -2,19 +2,23 @@
 
 #include "CoreMinimal.h"
 #include "Character/BICharacterBase.h"
+#include "ActiveGameplayEffectHandle.h"
 #include "GameplayAbilitySpecHandle.h"
+#include "Engine/TimerHandle.h"
 #include "BIPlayerCharacter.generated.h"
 
 class UCameraComponent;
 class UEnhancedInputComponent;
 class UGameplayAbility;
+class UGameplayEffect;
 class USpringArmComponent;
 class UInputAction;
 class UInputMappingContext;
 struct FInputActionValue;
+struct FOnAttributeChangeData;
 
 /**
- * 플레이어 캐릭터(3인칭): 이동과 시점 조작, Ability(점프·공격).
+ * 플레이어 캐릭터(3인칭): 이동과 시점 조작, Ability(점프·공격), 스태미나 회복.
  * ASC·체력·사망 보고는 ABICharacterBase.
  * 메시·AnimBP·입력·초기화 GE·Ability는 BP_BIPlayerCharacter에서 지정한다.
  */
@@ -60,6 +64,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "BI|Input")
 	TObjectPtr<UInputAction> AttackAction;
 
+	/** 누르면 강공격 Ability를 실행한다(OnHeavyAttackPressed). */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Input")
+	TObjectPtr<UInputAction> HeavyAttackAction;
+
 private:
 	/** 로컬 플레이어의 Enhanced Input에 DefaultMappingContexts를 등록한다. */
 	void AddMappingContexts();
@@ -73,7 +81,7 @@ private:
 
 #pragma region GAS
 protected:
-	/** 부모(ASC 등록·초기화 GE) 뒤에 점프·공격 Ability를 부여한다. */
+	/** 부모(ASC 등록·초기화 GE) 뒤에 점프·공격·강공격 Ability를 부여하고, 스태미나 회복을 시작한다. */
 	virtual void InitAbilitySystem() override;
 
 	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS")
@@ -82,15 +90,41 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS")
 	TSubclassOf<UGameplayAbility> AttackAbility;
 
+	/** 단발 강공격(GA_BIPlayerHeavyAttack). 공격 중에는 Ability.Attack 태그로 서로 막힌다. */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS")
+	TSubclassOf<UGameplayAbility> HeavyAttackAbility;
+
+	/** 스태미나 자동 회복 GE(GE_StaminaRegen): Infinite + 주기 실행. */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS")
+	TSubclassOf<UGameplayEffect> StaminaRegenEffect;
+
+	/** 스태미나를 쓴 뒤 회복이 다시 시작되기까지 쉬는 시간(초). */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS", meta = (ClampMin = "0"))
+	float StaminaRegenDelay = 1.f;
+
 private:
+	/** Stamina 변화 구독. 줄어들면 회복을 멈추고 StaminaRegenDelay 뒤에 다시 건다. */
+	void HandleStaminaChanged(const FOnAttributeChangeData& Data);
+
+	/** 무한 주기 회복 GE(StaminaRegenEffect)를 건다. 이미 걸려 있으면 무시. */
+	void StartStaminaRegen();
+
+	/** 걸려 있는 회복 GE. 지울 때 이 핸들로 찾는다. */
+	FActiveGameplayEffectHandle StaminaRegenHandle;
+	FTimerHandle StaminaRegenDelayTimer;
+
 	/** 점프 입력 → 점프 Ability 실행. */
 	void OnJumpPressed();
 
 	/** 공격 입력 → 공격 Ability 실행. */
 	void OnAttackPressed();
 
+	/** 강공격 입력 → 강공격 Ability 실행(단발이라 콤보 입력 이벤트는 보내지 않는다). */
+	void OnHeavyAttackPressed();
+
 	/** GiveAbility가 돌려준 "부여된 Ability"의 식별자. 실행할 때 이걸로 찾는다. */
 	FGameplayAbilitySpecHandle JumpHandle;
 	FGameplayAbilitySpecHandle AttackHandle;
+	FGameplayAbilitySpecHandle HeavyAttackHandle;
 #pragma endregion
 };

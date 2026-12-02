@@ -5,6 +5,9 @@
 /** C++에서 만드는 GameplayTag. 엔진 시작 시 자동 등록되어 에디터 태그 목록에도 보인다. */
 namespace BITags
 {
+	/** 공격 Ability(약·강) 공통 태그. 공격 중에는 이 태그의 다른 Ability가 막힌다(BlockAbilitiesWithTag). */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Attack);
+
 	/** GE_Damage의 SetByCaller 이름표: 이 태그로 피해량을 넘긴다. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
 

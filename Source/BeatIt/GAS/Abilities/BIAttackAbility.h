@@ -15,6 +15,7 @@ class UGameplayEffect;
  * - 넘어갈 시점 AnimNotify(Event.Attack.Next) → 예약이 있으면 다음 섹션으로 점프하며
  *   관성 블렌딩(Inertialization)으로 자세를 부드럽게 잇는다(AnimBP에 Inertialization 노드 필요).
  *   예약이 없으면 섹션 끝에서 몽타주가 끝나고 Ability도 끝난다.
+ * - 비용: BP의 Cost Gameplay Effect Class(스태미나). 첫 타는 CommitAbility, 이어지는 타는 넘어갈 때마다 CommitAbilityCost.
  * 수치·몽타주는 BP 하위 클래스(GA_BIPlayerAttack)에서 지정한다.
  */
 UCLASS()
