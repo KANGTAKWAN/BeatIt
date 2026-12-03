@@ -16,10 +16,6 @@ Plugins/**/Intermediate/
 *.VC.db
 *.opensdf
 
-# 저작권 음원: 저장소에 포함하지 않음 (로컬에서 별도 준비)
-Content/Michael_Jackson_-_Beat_It.uasset
-Content/BeatIt/Audio/SW_BeatIt.uasset
-
 # clangd: 컴파일 DB·인덱스 캐시 (PC마다 경로가 달라 UBT로 다시 생성)
 compile_commands.json
 .cache/
