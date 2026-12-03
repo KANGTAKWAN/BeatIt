@@ -18,7 +18,7 @@ struct FInputActionValue;
 struct FOnAttributeChangeData;
 
 /**
- * 플레이어 캐릭터(3인칭): 이동과 시점 조작, Ability(점프·공격), 스태미나 회복.
+ * 플레이어 캐릭터(3인칭): 이동과 시점 조작, Ability(점프·공격·회피), 스태미나 회복.
  * ASC·체력·사망 보고는 ABICharacterBase.
  * 메시·AnimBP·입력·초기화 GE·Ability는 BP_BIPlayerCharacter에서 지정한다.
  */
@@ -68,6 +68,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "BI|Input")
 	TObjectPtr<UInputAction> HeavyAttackAction;
 
+	/** 누르면 회피 Ability를 실행한다(OnDodgePressed). */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Input")
+	TObjectPtr<UInputAction> DodgeAction;
+
 private:
 	/** 로컬 플레이어의 Enhanced Input에 DefaultMappingContexts를 등록한다. */
 	void AddMappingContexts();
@@ -81,7 +85,7 @@ private:
 
 #pragma region GAS
 protected:
-	/** 부모(ASC 등록·초기화 GE) 뒤에 점프·공격·강공격 Ability를 부여하고, 스태미나 회복을 시작한다. */
+	/** 부모(ASC 등록·초기화 GE) 뒤에 점프·공격·강공격·회피 Ability를 부여하고, 스태미나 회복을 시작한다. */
 	virtual void InitAbilitySystem() override;
 
 	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS")
@@ -93,6 +97,10 @@ protected:
 	/** 단발 강공격(GA_BIPlayerHeavyAttack). 공격 중에는 Ability.Attack 태그로 서로 막힌다. */
 	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS")
 	TSubclassOf<UGameplayAbility> HeavyAttackAbility;
+
+	/** 대시 + 짧은 무적(GA_BIPlayerDodge). 공격 중에는 막힌다. */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS")
+	TSubclassOf<UGameplayAbility> DodgeAbility;
 
 	/** 스태미나 자동 회복 GE(GE_StaminaRegen): Infinite + 주기 실행. */
 	UPROPERTY(EditDefaultsOnly, Category = "BI|GAS")
@@ -122,9 +130,13 @@ private:
 	/** 강공격 입력 → 강공격 Ability 실행(단발이라 콤보 입력 이벤트는 보내지 않는다). */
 	void OnHeavyAttackPressed();
 
+	/** 회피 입력 → 회피 Ability 실행. */
+	void OnDodgePressed();
+
 	/** GiveAbility가 돌려준 "부여된 Ability"의 식별자. 실행할 때 이걸로 찾는다. */
 	FGameplayAbilitySpecHandle JumpHandle;
 	FGameplayAbilitySpecHandle AttackHandle;
 	FGameplayAbilitySpecHandle HeavyAttackHandle;
+	FGameplayAbilitySpecHandle DodgeHandle;
 #pragma endregion
 };

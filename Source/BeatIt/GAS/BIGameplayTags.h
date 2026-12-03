@@ -8,6 +8,12 @@ namespace BITags
 	/** 공격 Ability(약·강) 공통 태그. 공격 중에는 이 태그의 다른 Ability가 막힌다(BlockAbilitiesWithTag). */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Attack);
 
+	/** 회피 Ability 태그. 공격 Ability가 이 태그도 막아 공격 중에는 회피할 수 없다. */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Dodge);
+
+	/** 붙어 있는 동안 피해를 받지 않는다. GE_Damage의 Target Tag Requirements(Ignore)가 이 태그를 본다. */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable);
+
 	/** GE_Damage의 SetByCaller 이름표: 이 태그로 피해량을 넘긴다. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
 

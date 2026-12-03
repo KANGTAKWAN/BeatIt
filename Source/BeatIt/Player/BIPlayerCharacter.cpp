@@ -71,6 +71,7 @@ void ABIPlayerCharacter::BindInputActions(UEnhancedInputComponent* Input)
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnJumpPressed);
 	Input->BindAction(AttackAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnAttackPressed);
 	Input->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnHeavyAttackPressed);
+	Input->BindAction(DodgeAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnDodgePressed);
 }
 
 void ABIPlayerCharacter::Move(const FInputActionValue& Value)
@@ -110,6 +111,10 @@ void ABIPlayerCharacter::InitAbilitySystem()
 	if (HeavyAttackAbility)
 	{
 		HeavyAttackHandle = AbilitySystem->GiveAbility(FGameplayAbilitySpec(HeavyAttackAbility));
+	}
+	if (DodgeAbility)
+	{
+		DodgeHandle = AbilitySystem->GiveAbility(FGameplayAbilitySpec(DodgeAbility));
 	}
 
 	// 스태미나: 줄어들 때마다 회복을 잠시 멈추고, 처음엔 바로 회복 GE를 건다.
@@ -169,5 +174,11 @@ void ABIPlayerCharacter::OnHeavyAttackPressed()
 {
 	// 어떤 공격이든 실행 중이면 Ability.Attack 태그 차단으로 거부된다.
 	AbilitySystem->TryActivateAbility(HeavyAttackHandle);
+}
+
+void ABIPlayerCharacter::OnDodgePressed()
+{
+	// 공격 중(Ability.Dodge 차단)이거나 스태미나가 모자라면(Cost) 거부된다.
+	AbilitySystem->TryActivateAbility(DodgeHandle);
 }
 #pragma endregion
