@@ -11,6 +11,12 @@ namespace BITags
 	/** 회피 Ability 태그. 공격 Ability가 이 태그도 막아 공격 중에는 회피할 수 없다. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Dodge);
 
+	/** 막기 Ability 태그. 공격·회피 중에는 막히고, 회피가 시작되면 취소된다. */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Block);
+
+	/** 막기 자세 중. 붙어 있는 동안 정면 피해를 줄이고 스태미나를 쓴다(UBIAttributeSet::PreGameplayEffectExecute → UBIBlockAbility::TryBlock). */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Blocking);
+
 	/** 붙어 있는 동안 피해를 받지 않는다. GE_Damage의 Target Tag Requirements(Ignore)가 이 태그를 본다. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable);
 

@@ -10,7 +10,8 @@ public class BeatIt : ModuleRules
 		PublicIncludePaths.Add(ModuleDirectory);
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
-			"GameplayAbilities", "GameplayTags", "GameplayTasks", "AudioMixer", "AIModule", "UMG" });
+			"GameplayAbilities", "GameplayTags", "GameplayTasks", "AudioMixer", "AIModule", "UMG",
+			"StateTreeModule", "GameplayStateTreeModule" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 
