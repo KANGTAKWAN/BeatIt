@@ -72,6 +72,8 @@ void ABIPlayerCharacter::BindInputActions(UEnhancedInputComponent* Input)
 	Input->BindAction(AttackAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnAttackPressed);
 	Input->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnHeavyAttackPressed);
 	Input->BindAction(DodgeAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnDodgePressed);
+	Input->BindAction(BlockAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnBlockPressed);
+	Input->BindAction(BlockAction, ETriggerEvent::Completed, this, &ABIPlayerCharacter::OnBlockReleased);
 }
 
 void ABIPlayerCharacter::Move(const FInputActionValue& Value)
@@ -115,6 +117,10 @@ void ABIPlayerCharacter::InitAbilitySystem()
 	if (DodgeAbility)
 	{
 		DodgeHandle = AbilitySystem->GiveAbility(FGameplayAbilitySpec(DodgeAbility));
+	}
+	if (BlockAbility)
+	{
+		BlockHandle = AbilitySystem->GiveAbility(FGameplayAbilitySpec(BlockAbility));
 	}
 
 	// 스태미나: 줄어들 때마다 회복을 잠시 멈추고, 처음엔 바로 회복 GE를 건다.
@@ -180,5 +186,17 @@ void ABIPlayerCharacter::OnDodgePressed()
 {
 	// 공격 중(Ability.Dodge 차단)이거나 스태미나가 모자라면(Cost) 거부된다.
 	AbilitySystem->TryActivateAbility(DodgeHandle);
+}
+
+void ABIPlayerCharacter::OnBlockPressed()
+{
+	// 공격·회피 중(Ability.Block 차단)이면 거부된다. 그 동작이 끝난 뒤 막으려면 키를 다시 눌러야 한다.
+	AbilitySystem->TryActivateAbility(BlockHandle);
+}
+
+void ABIPlayerCharacter::OnBlockReleased()
+{
+	// 막기는 스스로 끝나지 않으므로 키를 떼면 취소한다. 실행 중이 아니면(거부됐거나 가드 브레이크) 아무 일도 없다.
+	AbilitySystem->CancelAbilityHandle(BlockHandle);
 }
 #pragma endregion

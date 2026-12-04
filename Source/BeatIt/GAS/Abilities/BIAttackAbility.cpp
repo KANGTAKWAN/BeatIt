@@ -19,10 +19,11 @@ UBIAttackAbility::UBIAttackAbility()
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 
 	// 약·강 공격이 같은 태그를 갖고, 실행 중에는 그 태그의 다른 Ability를 막는다.
-	// → 약공격 중 우클릭(강공격), 강공격 중 좌클릭(약공격)은 무시된다. 회피도 공격 중에는 막는다.
+	// → 약공격 중 우클릭(강공격), 강공격 중 좌클릭(약공격)은 무시된다. 회피·막기도 공격 중에는 막는다.
 	SetAssetTags(FGameplayTagContainer(BITags::Ability_Attack));
 	BlockAbilitiesWithTag.AddTag(BITags::Ability_Attack);
 	BlockAbilitiesWithTag.AddTag(BITags::Ability_Dodge);
+	BlockAbilitiesWithTag.AddTag(BITags::Ability_Block);
 }
 
 void UBIAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,

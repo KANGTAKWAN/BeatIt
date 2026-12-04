@@ -1,7 +1,6 @@
 #include "GAS/Abilities/BIDodgeAbility.h"
 
-#include "AbilitySystemComponent.h"
-#include "Abilities/Tasks/AbilityTask_WaitDelay.h"
+#include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Animation/AnimInstance.h"
 #include "GameFramework/Character.h"
 #include "GAS/BIGameplayTags.h"
@@ -13,61 +12,50 @@ UBIDodgeAbility::UBIDodgeAbility()
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 
 	SetAssetTags(FGameplayTagContainer(BITags::Ability_Dodge));
+
+	// 회피 중에는 공격(약·강 공통 태그)과 막기를 막는다. 반대 방향(공격 중 회피 금지)은 공격 Ability가 막는다.
+	BlockAbilitiesWithTag.AddTag(BITags::Ability_Attack);
+	BlockAbilitiesWithTag.AddTag(BITags::Ability_Block);
+
+	// 막기 중에 회피하면 막기를 풀고 회피한다.
+	CancelAbilitiesWithTag.AddTag(BITags::Ability_Block);
+
+	// 무적: Ability가 실행 중인 동안 이 태그가 붙고, 끝나면(취소돼도) GAS가 자동으로 뗀다.
+	ActivationOwnedTags.AddTag(BITags::State_Invulnerable);
 }
 
 void UBIDodgeAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
 	// 몽타주가 없으면 움직이지 못하므로 실행하지 않는다. 스태미나가 모자라도 여기서 막힌다.
-	UAnimInstance* AnimInstance = ActorInfo->GetAnimInstance();
-	if (!DodgeMontage || !AnimInstance || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+	if (!DodgeMontage || !ActorInfo->GetAnimInstance() || !CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/true);
 		return;
 	}
-
-	// 무적은 동작 전체가 아니라 앞부분만. Ability가 끝날 때 자동으로 빠지는 ActivationOwnedTags 대신
-	// 직접 붙였다가 InvulnerableDuration 뒤에 뗀다.
-	ActorInfo->AbilitySystemComponent->AddLooseGameplayTag(BITags::State_Invulnerable);
-	bInvulnerable = true;
-	UAbilityTask_WaitDelay* WaitInvulnerable = UAbilityTask_WaitDelay::WaitDelay(this, InvulnerableDuration);
-	WaitInvulnerable->OnFinish.AddDynamic(this, &UBIDodgeAbility::RemoveInvulnerable);
-	WaitInvulnerable->ReadyForActivation();
 
 	FaceDodgeDirection();
 
-	// PlayMontageAndWait 태스크를 쓰지 않고 직접 재생한다. 태스크는 블렌드 아웃이 "시작"될 때 루트모션 배율을 1로
-	// 되돌리는데, 블렌드 아웃(실제 시간 0.25초)은 PlayRate가 높을수록 애니메이션의 더 큰 부분을 덮어
-	// 그 구간이 원래 거리로 움직이기 때문. 여기서는 몽타주가 완전히 끝날 때(OnMontageEnded) 되돌린다.
-	if (ActorInfo->AbilitySystemComponent->PlayMontage(this, ActivationInfo, DodgeMontage, PlayRate) <= 0.f)
-	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/true);
-		return;
-	}
-	FOnMontageEnded OnEnded = FOnMontageEnded::CreateUObject(this, &UBIDodgeAbility::OnMontageEnded);
-	AnimInstance->Montage_SetEndDelegate(OnEnded, DodgeMontage);
-	CastChecked<ACharacter>(ActorInfo->AvatarActor.Get())->SetAnimRootMotionTranslationScale(RootMotionScale);
+	// 태스크가 재생 시작 때 RootMotionScale을 적용한다. bStopWhenAbilityEnds: Ability가 먼저 끝나면 몽타주도 멈춘다.
+	// Ability는 블렌드 아웃이 아니라 몽타주가 완전히 끝날 때(OnCompleted) 끝낸다 → 무적·재회피 금지가 동작 끝까지 유지된다.
+	UAbilityTask_PlayMontageAndWait* PlayMontage = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
+		this, NAME_None, DodgeMontage, PlayRate, /*StartSection=*/NAME_None,
+		/*bStopWhenAbilityEnds=*/true, /*AnimRootMotionTranslationScale=*/RootMotionScale);
+	PlayMontage->OnBlendOut.AddDynamic(this, &UBIDodgeAbility::OnMontageBlendOut);
+	PlayMontage->OnCompleted.AddDynamic(this, &UBIDodgeAbility::OnMontageCompleted);
+	PlayMontage->OnInterrupted.AddDynamic(this, &UBIDodgeAbility::OnMontageInterrupted);
+	PlayMontage->OnCancelled.AddDynamic(this, &UBIDodgeAbility::OnMontageInterrupted);
+	PlayMontage->ReadyForActivation();
 }
 
 void UBIDodgeAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
 {
-	RemoveInvulnerable();
 	if (ACharacter* Character = Cast<ACharacter>(ActorInfo->AvatarActor.Get()))
 	{
 		Character->SetAnimRootMotionTranslationScale(1.f); // 다른 몽타주(공격 등)는 원래 거리로
 	}
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
-}
-
-void UBIDodgeAbility::RemoveInvulnerable()
-{
-	if (!bInvulnerable)
-	{
-		return;
-	}
-	GetAbilitySystemComponentFromActorInfo()->RemoveLooseGameplayTag(BITags::State_Invulnerable);
-	bInvulnerable = false;
 }
 #pragma endregion
 
@@ -87,8 +75,25 @@ void UBIDodgeAbility::FaceDodgeDirection() const
 	}
 }
 
-void UBIDodgeAbility::OnMontageEnded(UAnimMontage* Montage, bool bInterrupted)
+void UBIDodgeAbility::OnMontageBlendOut()
 {
-	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/bInterrupted);
+	// 태스크의 OnMontageBlendingOut은 "배율을 1로 리셋 → OnBlendOut 브로드캐스트" 순서로 같은 호출 안에서 실행된다.
+	// 그래서 여기서 다시 적용하면 1배로 움직이는 프레임 없이 블렌드 아웃 구간도 RootMotionScale로 움직인다.
+	// 주의: 이 순서는 엔진 구현(UE 5.8 AbilityTask_PlayMontageAndWait.cpp)에 기대는 것. 엔진을 올리면 거리를 다시 확인할 것.
+	// 1로 되돌리는 것은 몽타주가 완전히 끝난 뒤 EndAbility가 한다.
+	if (ACharacter* Character = Cast<ACharacter>(GetAvatarActorFromActorInfo()))
+	{
+		Character->SetAnimRootMotionTranslationScale(RootMotionScale);
+	}
+}
+
+void UBIDodgeAbility::OnMontageCompleted()
+{
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
+}
+
+void UBIDodgeAbility::OnMontageInterrupted()
+{
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/true);
 }
 #pragma endregion
