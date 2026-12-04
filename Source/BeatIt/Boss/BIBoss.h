@@ -5,14 +5,18 @@
 #include "BIBoss.generated.h"
 
 /**
- * 보스(AI 캐릭터). 지금은 허수아비: 맞기만 하고, 자기 체력을 플레이어 HUD에 연결한다.
- * 레벨에 배치하면 엔진 기본값(AutoPossessAI = PlacedInWorld, AAIController)으로 빙의되어
+ * 보스(AI 캐릭터). 맞으면 체력이 줄고, 자기 체력을 플레이어 HUD에 연결한다.
+ * 레벨에 배치하거나 스폰하면 ABIBossAIController(BP에서는 BP_BIBossAIController)가 빙의해
  * ABICharacterBase::PossessedBy → GAS 초기화가 플레이어와 똑같이 일어난다.
+ * 이동은 컨트롤러의 StateTree가 시키고, 몸은 컨트롤러가 바라보는 방향(플레이어)으로 돈다.
  */
 UCLASS()
 class BEATIT_API ABIBoss : public ABICharacterBase
 {
 	GENERATED_BODY()
+
+public:
+	ABIBoss();
 
 #pragma region Lifecycle
 protected:
