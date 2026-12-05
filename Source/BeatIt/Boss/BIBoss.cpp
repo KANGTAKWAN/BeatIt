@@ -13,6 +13,12 @@ ABIBoss::ABIBoss()
 	AIControllerClass = ABIBossAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
+	ConfigureMovement();
+}
+
+#pragma region Movement
+void ABIBoss::ConfigureMovement()
+{
 	// 몸은 이동 방향이 아니라 컨트롤러 방향(= SetFocus한 플레이어)으로 돈다.
 	// → 옆으로 돌아 들어오는 플레이어도 계속 정면으로 본다.
 	bUseControllerRotationYaw = false;
@@ -21,7 +27,19 @@ ABIBoss::ABIBoss()
 	Movement->bUseControllerDesiredRotation = true;
 	Movement->RotationRate = FRotator(0.f, 360.f, 0.f);
 	Movement->MaxWalkSpeed = 350.f; // 플레이어(기본 600)보다 느리게: 거리를 벌려 피할 수 있게
+
+	// 도착할 때 속도가 한 프레임에 0이 되면 ABP의 Speed가 뚝 떨어져 걷기→아이들이 끊긴다.
+	// 가속 기반 경로 이동: 목표 BrakingDistance 안에서 입력을 줄여 서서히 감속한다.
+	FNavMovementProperties& NavProps = *Movement->GetNavMovementProperties();
+	NavProps.bUseAccelerationForPaths = true;
+	NavProps.bUseFixedBrakingDistanceForPaths = true;
+	NavProps.FixedPathBrakingDistance = 400.f;
+	// 도착 후 남은 속도는 마찰 없이 일정한 감속으로 줄인다(기본값은 마찰이 커서 바로 선다).
+	Movement->bUseSeparateBrakingFriction = true;
+	Movement->BrakingFriction = 0.f;
+	Movement->BrakingDecelerationWalking = 600.f;
 }
+#pragma endregion
 
 #pragma region Lifecycle
 void ABIBoss::BeginPlay()

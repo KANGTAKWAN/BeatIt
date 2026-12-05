@@ -15,10 +15,6 @@ struct FBIStateTreeChaseTaskInstanceData
 	UPROPERTY(EditAnywhere, Category = "Context")
 	TObjectPtr<AAIController> AIController = nullptr;
 
-	/** 쫓아갈 대상(선택). 비워 두면 컨트롤러가 ABIBossAIController일 때 그 TargetPlayer를 쓴다. 다른 대상을 쫓게 하려면 바인딩한다. */
-	UPROPERTY(EditAnywhere, Category = "Parameter")
-	TObjectPtr<AActor> Target = nullptr;
-
 	/** 이 거리 안에 들어오면 멈춘다(교전 거리, cm). */
 	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "0"))
 	float EngageDistance = 100.f;
@@ -33,7 +29,7 @@ struct FBIStateTreeChaseTaskInstanceData
 };
 
 /**
- * 대상을 자유롭게 쫓는다: 멀면 내비메시로 다가가고, EngageDistance 안이면 멈춰 기다린다.
+ * 보스 컨트롤러의 TargetPlayer를 쫓는다: 멀면 내비메시로 다가가고, EngageDistance 안이면 멈춰 기다린다.
  * 스스로 끝나지 않는다(Running 유지). 이 상태를 벗어나는 건 상위 StateTree의 전환이 정한다(예: 공격 상태로).
  * 이동만 한다. 바라보는 방향은 ABIBossAIController가 SetFocus로 맡는다.
  */
@@ -51,7 +47,7 @@ struct BEATIT_API FBIStateTreeChaseTask : public FStateTreeAIActionTaskBase
 	virtual void ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const override;
 
 private:
-	/** 쫓을 대상: 바인딩·지정된 Target, 없으면 보스 컨트롤러의 TargetPlayer. */
+	/** 쫓을 대상: 보스 컨트롤러의 TargetPlayer(바라보는 대상과 같다). 컨트롤러가 ABIBossAIController가 아니면 nullptr. */
 	static AActor* ResolveTarget(const FInstanceDataType& Data);
 
 	/** 거리를 갱신하고, 멀어졌는데 서 있으면 다시 이동 명령을 낸다. */

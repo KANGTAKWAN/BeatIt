@@ -23,6 +23,12 @@ protected:
 	virtual void BeginPlay() override;
 #pragma endregion
 
+#pragma region Movement
+private:
+	/** 플레이어를 정면으로 보며 쫓고, 도착할 때 서서히 멈추도록 이동 기본값을 정한다. */
+	void ConfigureMovement();
+#pragma endregion
+
 #pragma region UI
 private:
 	/** 로컬 플레이어의 HUD 보스 체력바에 자기를 연결한다. */

@@ -41,10 +41,6 @@ void FBIStateTreeChaseTask::ExitState(FStateTreeExecutionContext& Context, const
 
 AActor* FBIStateTreeChaseTask::ResolveTarget(const FInstanceDataType& Data)
 {
-	if (Data.Target)
-	{
-		return Data.Target;
-	}
 	const ABIBossAIController* BossController = Cast<ABIBossAIController>(Data.AIController);
 	return BossController ? BossController->TargetPlayer.Get() : nullptr;
 }
