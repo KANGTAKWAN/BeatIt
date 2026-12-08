@@ -1,8 +1,10 @@
 #include "Game/BIGameMode.h"
 
 #include "Game/BIGameState.h"
+#include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
+#include "Rhythm/BIRhythmSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBIMatch, Log, All);
 
@@ -11,6 +13,16 @@ ABIGameMode::ABIGameMode()
 	// 이 클래스의 코드가 ABIGameState에 의존하므로 C++에서 고정한다.
 	// PlayerController 등 에셋 쪽 클래스는 BP_BIGameMode에서 지정한다.
 	GameStateClass = ABIGameState::StaticClass();
+}
+
+void ABIGameMode::StartPlay()
+{
+	Super::StartPlay();
+
+	if (ABIGameState* State = GetGameState<ABIGameState>(); State && !State->IsMatchOver())
+	{
+		GetWorld()->GetSubsystem<UBIRhythmSubsystem>()->StartBeatClock();
+	}
 }
 
 void ABIGameMode::ReportDeath(APawn* DeadPawn)
@@ -67,6 +79,7 @@ void ABIGameMode::EndMatch(bool bPlayerWon)
 	}
 
 	UE_LOG(LogBIMatch, Log, TEXT("경기 종료: %s"), bPlayerWon ? TEXT("승리") : TEXT("패배"));
+	GetWorld()->GetSubsystem<UBIRhythmSubsystem>()->StopBeatClock();
 	State->EndMatch(bPlayerWon);
 }
 

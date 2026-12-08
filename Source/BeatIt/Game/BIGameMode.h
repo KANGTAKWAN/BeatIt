@@ -4,8 +4,6 @@
 #include "GameFramework/GameModeBase.h"
 #include "BIGameMode.generated.h"
 
-class ABIGameState;
-
 /**
  * 보스전 "심판": 승패를 판정하고 재도전·타이틀 이동을 처리한다.
  * 결과는 ABIGameState에 기록한다. 결과 화면 표시는 ABIPlayerController 담당.
@@ -36,6 +34,8 @@ public:
 	void BIDebugEndFight(bool bPlayerWon);
 
 protected:
+	virtual void StartPlay() override;
+
 	/** "타이틀로" 버튼이 이동할 맵. 비어 있으면 버튼이 아무것도 하지 않는다. */
 	UPROPERTY(EditDefaultsOnly, Category = "BI|Match")
 	TSoftObjectPtr<UWorld> TitleLevel;
