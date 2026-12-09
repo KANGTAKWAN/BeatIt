@@ -35,7 +35,7 @@ public:
 	bool IsBeatClockRunning() const { return bBeatClockRunning; }
 
 	UFUNCTION(BlueprintPure, Category = "BI|Rhythm")
-	double GetSecondsPerBeat() const { return 60.0 / FMath::Max(1.0, BeatsPerMinute); }
+	double GetSecondsPerBeat() const { return 60.0 / BeatsPerMinute; }
 
 	/** 0은 첫 박, 0.5는 첫 박과 두 번째 박 사이. 첫 박 전 및 클럭 정지 시 음수. */
 	UFUNCTION(BlueprintPure, Category = "BI|Rhythm")
@@ -54,12 +54,7 @@ private:
 		FBIBeatCallback Callback;
 	};
 
-	UPROPERTY(Config)
-	double BeatsPerMinute = 139.0;
-
-	/** BGM 시작부터 첫 박까지의 시간(초). BGM이 없으면 경기 시작 기준. */
-	UPROPERTY(Config)
-	double FirstBeatOffsetSeconds = 0.0;
+	static constexpr float BeatsPerMinute = 139.0f;
 
 	UPROPERTY(Config)
 	TSoftObjectPtr<USoundBase> BackgroundMusic;

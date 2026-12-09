@@ -36,7 +36,7 @@ void UBIRhythmSubsystem::StartBeatClock()
 	UQuartzClockHandle* ClockHandle = QuartzClock;
 	FQuartzQuantizationBoundary TempoBoundary;
 	ClockHandle->SetBeatsPerMinute(World, TempoBoundary, FOnQuartzCommandEventBP(), ClockHandle,
-		static_cast<float>(FMath::Max(1.0, BeatsPerMinute)));
+		BeatsPerMinute);
 
 	if (BackgroundMusic.IsNull())
 	{
@@ -186,7 +186,7 @@ double UBIRhythmSubsystem::GetCurrentBeat() const
 	}
 
 	const double Elapsed = QuartzClock->GetEstimatedRunTime(GetWorld());
-	return (Elapsed - FMath::Max(0.0, FirstBeatOffsetSeconds)) / GetSecondsPerBeat();
+	return Elapsed / GetSecondsPerBeat();
 }
 
 void UBIRhythmSubsystem::Tick(float DeltaTime)
