@@ -1,23 +1,37 @@
-#include "Boss/BIBoss.h"
+#include "Boss/BIBossCharacter.h"
 
+#include "AbilitySystemComponent.h"
 #include "Boss/BIBossAIController.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GAS/Abilities/BIBossAttackAbility.h"
 #include "Player/BIPlayerController.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBIBoss, Log, All);
 
-ABIBoss::ABIBoss()
+ABIBossCharacter::ABIBossCharacter()
 {
 	// 레벨에 배치한 보스든 스폰한 보스든 보스 전용 AI 컨트롤러가 빙의한다.
 	AIControllerClass = ABIBossAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
 	ConfigureMovement();
+
+	AttackAbilityClass = UBIBossAttackAbility::StaticClass();
+}
+
+void ABIBossCharacter::InitAbilitySystem()
+{
+	Super::InitAbilitySystem();
+
+	if (AttackAbilityClass && !AbilitySystem->FindAbilitySpecFromClass(AttackAbilityClass))
+	{
+		AbilitySystem->GiveAbility(FGameplayAbilitySpec(AttackAbilityClass));
+	}
 }
 
 #pragma region Movement
-void ABIBoss::ConfigureMovement()
+void ABIBossCharacter::ConfigureMovement()
 {
 	// 몸은 이동 방향이 아니라 컨트롤러 방향(= SetFocus한 플레이어)으로 돈다.
 	// → 옆으로 돌아 들어오는 플레이어도 계속 정면으로 본다.
@@ -42,7 +56,7 @@ void ABIBoss::ConfigureMovement()
 #pragma endregion
 
 #pragma region Lifecycle
-void ABIBoss::BeginPlay()
+void ABIBossCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	ConnectHealthToHUD();
@@ -50,7 +64,7 @@ void ABIBoss::BeginPlay()
 #pragma endregion
 
 #pragma region UI
-void ABIBoss::ConnectHealthToHUD()
+void ABIBossCharacter::ConnectHealthToHUD()
 {
 	// 레벨이 BeginPlay를 시작할 때 플레이어 컨트롤러는 이미 로그인해 있다(싱글 플레이).
 	if (ABIPlayerController* PC = Cast<ABIPlayerController>(GetWorld()->GetFirstPlayerController()))

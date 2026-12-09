@@ -10,7 +10,7 @@ class UStateTreeAIComponent;
  * 보스 AI의 "몸체": 빙의, 플레이어 바라보기, 경기 종료 시 정지. 무엇을 할지(추격·공격)는 StateTree가 정한다.
  * - StateTreeComponent에 지정한 StateTree(ST_BIBoss)가 BeginPlay 때 자동으로 시작한다.
  * - TargetPlayer: 추격 대상. 추격 태스크(FBIStateTreeChaseTask)가 컨트롤러에서 직접 읽는다.
- * - 플레이어를 늘 바라본다(SetFocus). 보스는 컨트롤러 회전을 따라 몸을 돌린다(ABIBoss).
+ * - 플레이어를 늘 바라본다(SetFocus). 보스는 컨트롤러 회전을 따라 몸을 돌린다(ABIBossCharacter).
  * StateTree 에셋은 BP 하위 클래스(BP_BIBossAIController)의 StateTreeComponent에서 지정한다.
  */
 UCLASS()

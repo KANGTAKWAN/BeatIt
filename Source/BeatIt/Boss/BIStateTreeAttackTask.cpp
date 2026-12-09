@@ -1,0 +1,47 @@
+#include "Boss/BIStateTreeAttackTask.h"
+
+#include "AIController.h"
+#include "AbilitySystemComponent.h"
+#include "Boss/BIBossCharacter.h"
+#include "GAS/Abilities/BIBossAttackAbility.h"
+#include "StateTreeExecutionContext.h"
+
+EStateTreeRunStatus FBIStateTreeAttackTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
+{
+	FInstanceDataType& Data = Context.GetInstanceData(*this);
+	ABIBossCharacter* Boss = Data.AIController ? Cast<ABIBossCharacter>(Data.AIController->GetPawn()) : nullptr;
+	if (!Boss)
+	{
+		return EStateTreeRunStatus::Failed;
+	}
+
+	UAbilitySystemComponent* ASC = Boss->GetAbilitySystemComponent();
+	const FGameplayAbilitySpec* Attack = ASC->FindAbilitySpecFromClass(Boss->GetAttackAbilityClass());
+	if (!Attack)
+	{
+		return EStateTreeRunStatus::Failed;
+	}
+
+	Data.AbilitySystem = ASC;
+	Data.AttackHandle = Attack->Handle;
+	return ASC->TryActivateAbility(Data.AttackHandle) ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Failed;
+}
+
+EStateTreeRunStatus FBIStateTreeAttackTask::Tick(FStateTreeExecutionContext& Context, float DeltaTime) const
+{
+	const FInstanceDataType& Data = Context.GetInstanceData(*this);
+	const UAbilitySystemComponent* ASC = Data.AbilitySystem.Get();
+	const FGameplayAbilitySpec* Attack = ASC ? ASC->FindAbilitySpecFromHandle(Data.AttackHandle) : nullptr;
+	return Attack && Attack->IsActive() ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Succeeded;
+}
+
+void FBIStateTreeAttackTask::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
+{
+	FInstanceDataType& Data = Context.GetInstanceData(*this);
+	if (UAbilitySystemComponent* ASC = Data.AbilitySystem.Get())
+	{
+		ASC->CancelAbilityHandle(Data.AttackHandle);
+	}
+	Data.AbilitySystem.Reset();
+	Data.AttackHandle = FGameplayAbilitySpecHandle();
+}

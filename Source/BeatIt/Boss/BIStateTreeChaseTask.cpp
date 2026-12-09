@@ -1,32 +1,33 @@
 #include "Boss/BIStateTreeChaseTask.h"
 
 #include "AIController.h"
+#include "AbilitySystemComponent.h"
+#include "Boss/BIBossCharacter.h"
 #include "Boss/BIBossAIController.h"
+#include "GAS/Abilities/BIBossAttackAbility.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "StateTreeExecutionContext.h"
 
 EStateTreeRunStatus FBIStateTreeChaseTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
 {
 	FInstanceDataType& Data = Context.GetInstanceData(*this);
-	AActor* Target = ResolveTarget(Data);
+	APawn* Target = ResolveTarget(Data);
 	if (!Data.AIController || !Target)
 	{
 		return EStateTreeRunStatus::Failed; // 컨트롤러가 없거나 쫓을 대상(플레이어)이 없음
 	}
-	UpdateChase(Data, *Target);
-	return EStateTreeRunStatus::Running;
+	return UpdateChase(Data, *Target);
 }
 
 EStateTreeRunStatus FBIStateTreeChaseTask::Tick(FStateTreeExecutionContext& Context, const float DeltaTime) const
 {
 	FInstanceDataType& Data = Context.GetInstanceData(*this);
-	AActor* Target = ResolveTarget(Data);
+	APawn* Target = ResolveTarget(Data);
 	if (!Data.AIController || !Target)
 	{
 		return EStateTreeRunStatus::Failed;
 	}
-	UpdateChase(Data, *Target);
-	return EStateTreeRunStatus::Running;
+	return UpdateChase(Data, *Target);
 }
 
 void FBIStateTreeChaseTask::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
@@ -39,29 +40,47 @@ void FBIStateTreeChaseTask::ExitState(FStateTreeExecutionContext& Context, const
 	}
 }
 
-AActor* FBIStateTreeChaseTask::ResolveTarget(const FInstanceDataType& Data)
+APawn* FBIStateTreeChaseTask::ResolveTarget(const FInstanceDataType& Data)
 {
 	const ABIBossAIController* BossController = Cast<ABIBossAIController>(Data.AIController);
 	return BossController ? BossController->TargetPlayer.Get() : nullptr;
 }
 
-void FBIStateTreeChaseTask::UpdateChase(FInstanceDataType& Data, AActor& Target)
+EStateTreeRunStatus FBIStateTreeChaseTask::UpdateChase(FInstanceDataType& Data, APawn& Target)
 {
-	const APawn* Pawn = Data.AIController->GetPawn();
+	APawn* Pawn = Data.AIController->GetPawn();
 	if (!Pawn)
 	{
-		return;
+		return EStateTreeRunStatus::Failed;
 	}
 	Data.DistanceToTarget = FVector::Dist2D(Pawn->GetActorLocation(), Target.GetActorLocation());
 
-	// 이동 중이면 그대로 둔다: MoveToActor는 움직이는 대상을 따라 경로를 계속 갱신하고, EngageDistance에 닿으면 스스로 멈춘다.
+	// 내비게이션은 이 거리에 두 캐릭터의 충돌 캡슐 반경을 더한다.
+	constexpr float AcceptanceRadius = 35.f;
+	if (ABIBossCharacter* Boss = Cast<ABIBossCharacter>(Pawn))
+	{
+		UAbilitySystemComponent* ASC = Boss->GetAbilitySystemComponent();
+		if (const FGameplayAbilitySpec* Attack = ASC->FindAbilitySpecFromClass(Boss->GetAttackAbilityClass()))
+		{
+			const bool bInAttackRange = Data.AIController->GetPathFollowingComponent()->HasReached(
+				Target, EPathFollowingReachMode::OverlapAgentAndGoal, AcceptanceRadius);
+			if (bInAttackRange && Attack->Ability->CanActivateAbility(Attack->Handle, ASC->AbilityActorInfo.Get()))
+			{
+				return EStateTreeRunStatus::Succeeded;
+			}
+		}
+	}
+
+	// MoveToActor는 움직이는 대상을 계속 따라가다가 교전 거리에 닿으면 스스로 멈춘다.
 	if (Data.AIController->GetMoveStatus() == EPathFollowingStatus::Moving)
 	{
-		return;
+		return EStateTreeRunStatus::Running;
 	}
-	// 서 있는데 교전 거리 + 여유보다 멀어졌으면 다시 쫓는다(경계에서 멈춤/출발을 반복하지 않게 여유를 둔다).
-	if (Data.DistanceToTarget > Data.EngageDistance + Data.ResumeSlack)
+	// 재추격에도 캡슐 반경을 포함한 같은 거리 기준을 사용한다.
+	if (!Data.AIController->GetPathFollowingComponent()->HasReached(
+		Target, EPathFollowingReachMode::OverlapAgentAndGoal, AcceptanceRadius + Data.ResumeSlack))
 	{
-		Data.AIController->MoveToActor(&Target, Data.EngageDistance);
+		Data.AIController->MoveToActor(&Target, AcceptanceRadius);
 	}
+	return EStateTreeRunStatus::Running;
 }

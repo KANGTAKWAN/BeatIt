@@ -74,7 +74,9 @@ void UBIRhythmSubsystem::StartBeatClock()
 
 void UBIRhythmSubsystem::StopBeatClock()
 {
+	const bool bWasRunning = bBeatClockRunning;
 	bBeatClockRunning = false;
+	ScheduledBeats.Reset();
 
 	if (MusicComponent)
 	{
@@ -91,6 +93,57 @@ void UBIRhythmSubsystem::StopBeatClock()
 		if (UQuartzSubsystem* Quartz = UQuartzSubsystem::Get(GetWorld()))
 		{
 			Quartz->DeleteClockByHandle(GetWorld(), ClockHandle);
+		}
+	}
+
+	if (bWasRunning)
+	{
+		OnBeatClockStopped.Broadcast();
+	}
+}
+
+uint64 UBIRhythmSubsystem::ScheduleAtBeat(double TargetBeat, FBIBeatCallback Callback)
+{
+	if (!bBeatClockRunning || !FMath::IsFinite(TargetBeat) || TargetBeat < 0.0 || !Callback.IsBound())
+	{
+		return 0;
+	}
+
+	const uint64 Handle = NextScheduledBeatHandle++;
+	ScheduledBeats.Add(Handle, {TargetBeat, MoveTemp(Callback)});
+	return Handle;
+}
+
+void UBIRhythmSubsystem::CancelScheduledBeat(uint64 Handle)
+{
+	ScheduledBeats.Remove(Handle);
+}
+
+void UBIRhythmSubsystem::DispatchScheduledBeats(double CurrentBeat)
+{
+	TArray<uint64, TInlineAllocator<8>> DueHandles;
+	for (const TPair<uint64, FScheduledBeat>& Entry : ScheduledBeats)
+	{
+		if (Entry.Value.TargetBeat <= CurrentBeat)
+		{
+			DueHandles.Add(Entry.Key);
+		}
+	}
+	DueHandles.Sort([this](uint64 Left, uint64 Right)
+	{
+		const double LeftBeat = ScheduledBeats.FindChecked(Left).TargetBeat;
+		const double RightBeat = ScheduledBeats.FindChecked(Right).TargetBeat;
+		return LeftBeat == RightBeat ? Left < Right : LeftBeat < RightBeat;
+	});
+
+	for (const uint64 Handle : DueHandles)
+	{
+		// 콜백이 다른 예약을 취소하거나 클럭을 멈출 수 있으므로 호출 직전에 꺼낸다.
+		if (FScheduledBeat* Entry = ScheduledBeats.Find(Handle))
+		{
+			FBIBeatCallback Callback = MoveTemp(Entry->Callback);
+			ScheduledBeats.Remove(Handle);
+			Callback.ExecuteIfBound(CurrentBeat);
 		}
 	}
 }
@@ -140,6 +193,7 @@ void UBIRhythmSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	const UQuartzClockHandle* ClockAtTickStart = QuartzClock.Get();
 	const double CurrentBeat = GetCurrentBeat();
 	if (CurrentBeat < 0.0)
 	{
@@ -152,6 +206,11 @@ void UBIRhythmSubsystem::Tick(float DeltaTime)
 		LastBroadcastBeat = BeatIndex;
 		UE_LOG(LogBIRhythm, Verbose, TEXT("Beat %lld"), BeatIndex);
 		OnBeat.Broadcast(BeatIndex);
+	}
+
+	if (bBeatClockRunning && QuartzClock.Get() == ClockAtTickStart)
+	{
+		DispatchScheduledBeats(CurrentBeat);
 	}
 }
 

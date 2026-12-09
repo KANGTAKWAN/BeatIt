@@ -10,6 +10,7 @@ class UQuartzClockHandle;
 class USoundBase;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBIBeatSignature, int64, BeatIndex);
+DECLARE_DELEGATE_OneParam(FBIBeatCallback, double /*CurrentBeat*/);
 
 /** 월드의 정박 이벤트와 현재 박 위치를 제공한다. */
 UCLASS(Config = Game)
@@ -20,6 +21,11 @@ class BEATIT_API UBIRhythmSubsystem : public UTickableWorldSubsystem
 public:
 	void StartBeatClock();
 	void StopBeatClock();
+
+	/** 목표 박에 도달한 첫 게임 틱에 한 번 호출한다. 0은 예약 실패를 뜻한다. */
+	uint64 ScheduleAtBeat(double TargetBeat, FBIBeatCallback Callback);
+	void CancelScheduledBeat(uint64 Handle);
+	FSimpleMulticastDelegate OnBeatClockStopped;
 
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
@@ -40,6 +46,14 @@ public:
 	FBIBeatSignature OnBeat;
 
 private:
+	void DispatchScheduledBeats(double CurrentBeat);
+
+	struct FScheduledBeat
+	{
+		double TargetBeat;
+		FBIBeatCallback Callback;
+	};
+
 	UPROPERTY(Config)
 	double BeatsPerMinute = 139.0;
 
@@ -64,4 +78,6 @@ private:
 
 	bool bBeatClockRunning = false;
 	int64 LastBroadcastBeat = -1;
+	uint64 NextScheduledBeatHandle = 1;
+	TMap<uint64, FScheduledBeat> ScheduledBeats;
 };
