@@ -31,7 +31,8 @@ void UBIAttributeSet::ModifyIncomingDamage(const FGameplayEffectModCallbackData&
 
 void UBIAttributeSet::ApplyBlock(const FGameplayEffectModCallbackData& Data, float& InOutDamage) const
 {
-	if (!Data.Target.HasMatchingGameplayTag(BITags::State_Blocking))
+	if (!Data.Target.HasMatchingGameplayTag(BITags::State_Blocking)
+		|| Data.EffectSpec.GetDynamicAssetTags().HasTagExact(BITags::Effect_Damage_Unblockable))
 	{
 		return;
 	}

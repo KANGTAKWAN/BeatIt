@@ -5,6 +5,7 @@
 #include "BIPlayerController.generated.h"
 
 class ABICharacterBase;
+class UAbilitySystemComponent;
 class UBIHUDWidget;
 class UBIResultWidget;
 
@@ -21,9 +22,14 @@ public:
 	/** 보스 체력바에 연결한다(보스가 BeginPlay에서 호출). */
 	void ShowBossHealth(ABICharacterBase* Boss);
 
+	/** 개발 빌드에서 현재 플레이어의 무적을 켜거나 끈다. */
+	UFUNCTION(Exec)
+	void BIDebugInvulnerable(bool bEnabled);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void OnPossess(APawn* InPawn) override;
+	virtual void OnUnPossess() override;
 
 	/** 전투 중 띄울 HUD(WBP_HUD 지정). */
 	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
@@ -34,6 +40,9 @@ protected:
 	TSubclassOf<UBIResultWidget> ResultWidgetClass;
 
 private:
+	void SetDebugInvulnerabilityTarget(UAbilitySystemComponent* ASC);
+	TWeakObjectPtr<UAbilitySystemComponent> DebugInvulnerabilityTarget;
+
 	/** HUD를 처음 요청받을 때 만들어 화면에 붙인다. 빙의·보스 등록 중 먼저 오는 쪽이 만든다. */
 	UBIHUDWidget* GetOrCreateHUD();
 

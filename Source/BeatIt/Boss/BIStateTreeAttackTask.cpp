@@ -17,14 +17,21 @@ EStateTreeRunStatus FBIStateTreeAttackTask::EnterState(FStateTreeExecutionContex
 
 	UAbilitySystemComponent* ASC = Boss->GetAbilitySystemComponent();
 	const FGameplayAbilitySpec* Attack = ASC->FindAbilitySpecFromClass(Boss->GetAttackAbilityClass());
-	if (!Attack)
+	UBIBossAttackAbility* AttackAbility = Attack ? Cast<UBIBossAttackAbility>(Attack->GetPrimaryInstance()) : nullptr;
+	if (!AttackAbility)
+	{
+		return EStateTreeRunStatus::Failed;
+	}
+
+	const FGameplayAbilitySpecHandle AttackHandle = Attack->Handle;
+	if (!AttackAbility->TryActivatePreparedAttackPattern(*ASC, AttackHandle))
 	{
 		return EStateTreeRunStatus::Failed;
 	}
 
 	Data.AbilitySystem = ASC;
-	Data.AttackHandle = Attack->Handle;
-	return ASC->TryActivateAbility(Data.AttackHandle) ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Failed;
+	Data.AttackHandle = AttackHandle;
+	return EStateTreeRunStatus::Running;
 }
 
 EStateTreeRunStatus FBIStateTreeAttackTask::Tick(FStateTreeExecutionContext& Context, float DeltaTime) const

@@ -1,7 +1,9 @@
 #include "Player/BIPlayerController.h"
 
+#include "AbilitySystemComponent.h"
 #include "Character/BICharacterBase.h"
 #include "Game/BIGameState.h"
+#include "GAS/BIGameplayTags.h"
 #include "UI/BIHUDWidget.h"
 #include "UI/BIResultWidget.h"
 
@@ -37,6 +39,58 @@ void ABIPlayerController::OnPossess(APawn* InPawn)
 	if (UBIHUDWidget* HUD = GetOrCreateHUD())
 	{
 		HUD->SetPlayer(Cast<ABICharacterBase>(InPawn));
+	}
+}
+
+void ABIPlayerController::OnUnPossess()
+{
+	SetDebugInvulnerabilityTarget(nullptr);
+	Super::OnUnPossess();
+}
+
+void ABIPlayerController::BIDebugInvulnerable(bool bEnabled)
+{
+#if !UE_BUILD_SHIPPING
+	if (!IsLocalController() || !HasAuthority())
+	{
+		return;
+	}
+
+	UAbilitySystemComponent* ASC = nullptr;
+	if (bEnabled)
+	{
+		const ABICharacterBase* Player = Cast<ABICharacterBase>(GetPawn());
+		ASC = Player ? Player->GetAbilitySystemComponent() : nullptr;
+		if (!ASC)
+		{
+			ClientMessage(TEXT("BI debug invulnerability requires a possessed player character."));
+			return;
+		}
+	}
+
+	SetDebugInvulnerabilityTarget(ASC);
+	const TCHAR* Status = bEnabled ? TEXT("ON") : TEXT("OFF");
+	UE_LOG(LogBIUI, Log, TEXT("BI debug invulnerability: %s"), Status);
+	ClientMessage(FString::Printf(TEXT("BI debug invulnerability: %s"), Status));
+#endif
+}
+
+void ABIPlayerController::SetDebugInvulnerabilityTarget(UAbilitySystemComponent* ASC)
+{
+	UAbilitySystemComponent* PreviousASC = DebugInvulnerabilityTarget.Get();
+	if (PreviousASC == ASC)
+	{
+		return;
+	}
+
+	if (PreviousASC)
+	{
+		PreviousASC->RemoveLooseGameplayTag(BITags::State_Invulnerable);
+	}
+	DebugInvulnerabilityTarget = ASC;
+	if (ASC)
+	{
+		ASC->AddLooseGameplayTag(BITags::State_Invulnerable);
 	}
 }
 

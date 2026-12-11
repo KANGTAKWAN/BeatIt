@@ -23,6 +23,17 @@ struct FBIBossPatternHit
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timing")
 	bool bJumpOnWindup = false;
 
+	/** 타격 박 이후 목표 뒤로 이동하는 거리(cm). 0이면 제자리에서 공격한다. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0"))
+	float PassThroughDistance = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.01"))
+	double PassThroughBeats = 1.0;
+
+	/** 목표를 완전히 지나갈 때의 애니메이션 위치(초). 0이면 클립 끝을 사용한다. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0", Units = "s"))
+	float PassThroughEndTime = 0.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<UAnimSequenceBase> Sequence;
 
@@ -36,6 +47,12 @@ struct FBIBossPatternHit
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0"))
 	float Damage = 15.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0"))
+	float DamagePerBeat = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0"))
+	int32 DamageOverTimeBeats = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit")
 	float ForwardOffset = 125.f;
@@ -53,6 +70,10 @@ public:
 	/** 박 오프셋 순서대로 배치한다. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pattern")
 	TArray<FBIBossPatternHit> Hits;
+
+	/** 기본 근접 거리 대신 사용하는 수평 공격 시작 거리(cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pattern", meta = (ClampMin = "0"))
+	float AttackStartRange = 0.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pattern", meta = (ClampMin = "0"))
 	double RecoveryBeats = 2.0;

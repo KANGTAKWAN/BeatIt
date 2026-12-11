@@ -22,6 +22,7 @@ namespace BITags
 
 	/** GE_Damage의 SetByCaller 이름표: 이 태그로 피해량을 넘긴다. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Effect_Damage_Unblockable);
 
 	/** 공격 몽타주의 타격 프레임에서 AnimNotify가 보내는 이벤트. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Attack_Hit);

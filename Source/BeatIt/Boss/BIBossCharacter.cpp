@@ -2,6 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Boss/BIBossAIController.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -60,7 +61,8 @@ void ABIBossCharacter::ConfigureMovement()
 void ABIBossCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	// 휘두르는 팔이 스프링 암을 접어 카메라를 플레이어 쪽으로 밀지 않게 한다.
+	// 보스가 플레이어를 통과해도 카메라 스프링 암이 접히지 않게 한다.
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	ConnectHealthToHUD();
 }

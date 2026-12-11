@@ -56,17 +56,33 @@ EStateTreeRunStatus FBIStateTreeChaseTask::UpdateChase(FInstanceDataType& Data, 
 	Data.DistanceToTarget = FVector::Dist2D(Pawn->GetActorLocation(), Target.GetActorLocation());
 
 	// 내비게이션은 이 거리에 두 캐릭터의 충돌 캡슐 반경을 더한다.
-	constexpr float AcceptanceRadius = 35.f;
+	constexpr float AcceptanceRadius = UBIBossAttackAbility::MeleeAcceptanceRadius;
 	if (ABIBossCharacter* Boss = Cast<ABIBossCharacter>(Pawn))
 	{
 		UAbilitySystemComponent* ASC = Boss->GetAbilitySystemComponent();
 		if (const FGameplayAbilitySpec* Attack = ASC->FindAbilitySpecFromClass(Boss->GetAttackAbilityClass()))
 		{
-			const bool bInAttackRange = Data.AIController->GetPathFollowingComponent()->HasReached(
+			UGameplayAbility* AbilityInstance = Attack->GetPrimaryInstance();
+			UBIBossAttackAbility* AttackAbility = Cast<UBIBossAttackAbility>(AbilityInstance);
+			if (AttackAbility)
+			{
+				AttackAbility->PrepareAttackPattern();
+			}
+			const bool bInExtendedRange = AttackAbility && AttackAbility->IsInExtendedAttackRange(Data.DistanceToTarget);
+			const bool bInAttackRange = bInExtendedRange || Data.AIController->GetPathFollowingComponent()->HasReached(
 				Target, EPathFollowingReachMode::OverlapAgentAndGoal, AcceptanceRadius);
-			if (bInAttackRange && Attack->Ability->CanActivateAbility(Attack->Handle, ASC->AbilityActorInfo.Get()))
+			if (bInAttackRange && AbilityInstance && AbilityInstance->CanActivateAbility(Attack->Handle, ASC->AbilityActorInfo.Get()))
 			{
 				return EStateTreeRunStatus::Succeeded;
+			}
+			if (bInExtendedRange)
+			{
+				// 박자 클록이 준비되는 동안 돌진 거리를 유지한다.
+				if (Data.AIController->GetMoveStatus() == EPathFollowingStatus::Moving)
+				{
+					Data.AIController->StopMovement();
+				}
+				return EStateTreeRunStatus::Running;
 			}
 		}
 	}
