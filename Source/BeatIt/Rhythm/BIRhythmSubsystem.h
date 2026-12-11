@@ -11,6 +11,7 @@ class USoundBase;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBIBeatSignature, int64, BeatIndex);
 DECLARE_DELEGATE_OneParam(FBIBeatCallback, double /*CurrentBeat*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FBIBeatUpdate, double /*CurrentBeat*/);
 
 /** 월드의 정박 이벤트와 현재 박 위치를 제공한다. */
 UCLASS(Config = Game)
@@ -26,6 +27,7 @@ public:
 	uint64 ScheduleAtBeat(double TargetBeat, FBIBeatCallback Callback);
 	void CancelScheduledBeat(uint64 Handle);
 	FSimpleMulticastDelegate OnBeatClockStopped;
+	FBIBeatUpdate OnBeatUpdated;
 
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;

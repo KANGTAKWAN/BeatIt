@@ -2,6 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "Boss/BIBossAIController.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GAS/Abilities/BIBossAttackAbility.h"
@@ -59,6 +60,8 @@ void ABIBossCharacter::ConfigureMovement()
 void ABIBossCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// 휘두르는 팔이 스프링 암을 접어 카메라를 플레이어 쪽으로 밀지 않게 한다.
+	GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	ConnectHealthToHUD();
 }
 #pragma endregion

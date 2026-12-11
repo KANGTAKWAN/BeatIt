@@ -210,6 +210,7 @@ void UBIRhythmSubsystem::Tick(float DeltaTime)
 
 	if (bBeatClockRunning && QuartzClock.Get() == ClockAtTickStart)
 	{
+		OnBeatUpdated.Broadcast(CurrentBeat);
 		DispatchScheduledBeats(CurrentBeat);
 	}
 }
