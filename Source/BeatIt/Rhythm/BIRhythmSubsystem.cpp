@@ -66,11 +66,11 @@ void UBIRhythmSubsystem::StartBeatClock()
 	FQuartzQuantizationBoundary PlayBoundary;
 	PlayBoundary.Quantization = EQuartzCommandQuantization::Bar;
 	PlayBoundary.bFireOnClockStart = true;
+	PlayBoundary.bResumeClockOnQueued = true;
 	FOnQuartzCommandEventBP PlaybackEvent;
 	PlaybackEvent.BindDynamic(this, &UBIRhythmSubsystem::HandleMusicStarted);
 	MusicComponent->OnAudioFinished.AddDynamic(this, &UBIRhythmSubsystem::HandleMusicFinished);
 	MusicComponent->PlayQuantized(World, ClockHandle, PlayBoundary, PlaybackEvent);
-	ClockHandle->StartClock(World, ClockHandle);
 }
 
 void UBIRhythmSubsystem::StopBeatClock()

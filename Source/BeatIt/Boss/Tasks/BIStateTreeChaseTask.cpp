@@ -1,4 +1,4 @@
-#include "Boss/BIStateTreeChaseTask.h"
+#include "Boss/Tasks/BIStateTreeChaseTask.h"
 
 #include "AIController.h"
 #include "AbilitySystemComponent.h"
