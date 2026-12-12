@@ -31,21 +31,6 @@ ABIBossAIController::ABIBossAIController()
 void ABIBossAIController::BeginPlay()
 {
 	StateTreeComponent->SetStartLogicAutomatically(false);
-	// 레벨에 놓인 보스는 레벨 로드 중(플레이어 폰보다 먼저) 빙의된다. 플레이어 폰은 BeginPlay 시점에는 있다.
-	// StateTree가 시작하기(컴포넌트 BeginPlay = Super 안) 전에 대상을 정해야 첫 이동부터 올바른 곳으로 간다.
-	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
-	{
-		TargetPlayer = PC->GetPawn();
-	}
-	if (TargetPlayer)
-	{
-		SetFocus(TargetPlayer);
-	}
-	else
-	{
-		UE_LOG(LogBIBossAI, Warning, TEXT("플레이어 폰을 찾지 못해 보스가 추격하지 않음"));
-	}
-
 	if (ABIGameState* GameState = GetWorld()->GetGameState<ABIGameState>())
 	{
 		GameState->OnMatchEnded.AddDynamic(this, &ABIBossAIController::HandleMatchEnded);
@@ -90,7 +75,7 @@ void ABIBossAIController::StartPreparation()
 	PreparationTask = UAITask::NewAITask<UBIStateTreeReadyTask>(*this);
 	PreparationTask->Configure(PreparationIntro.LoadSynchronous(), PreparationIdle.LoadSynchronous(), PreparationFinsOpen.LoadSynchronous(),
 		PreparationFinsSpread.LoadSynchronous(), PreparationFinsClose.LoadSynchronous(),
-		PreparationChaseTransition.LoadSynchronous(), PreparationDistance,
+		PreparationChaseTransition.LoadSynchronous(),
 		PreparationFinsBlendTime, PreparationFinsSpreadBlendTime, PreparationFinsTiming);
 	PreparationTask->OnPrepared.BindUObject(this, &ABIBossAIController::HandlePreparationFinished);
 	PreparationTask->ReadyForActivation();
@@ -111,6 +96,16 @@ void ABIBossAIController::HandlePreparationFinished()
 	const ABIGameState* GameState = GetWorld()->GetGameState<ABIGameState>();
 	if (GetPawn() && (!GameState || !GameState->IsMatchOver()))
 	{
+		const APlayerController* PlayerController = GetWorld()->GetFirstPlayerController();
+		TargetPlayer = PlayerController ? PlayerController->GetPawn() : nullptr;
+		if (TargetPlayer)
+		{
+			SetFocus(TargetPlayer);
+		}
+		else
+		{
+			UE_LOG(LogBIBossAI, Warning, TEXT("Boss has no player target at the end of preparation."));
+		}
 		StateTreeComponent->StartLogic();
 	}
 }

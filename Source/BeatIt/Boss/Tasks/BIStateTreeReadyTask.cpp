@@ -3,13 +3,11 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
-#include "Boss/BIBossAIController.h"
+#include "AIController.h"
 #include "Boss/BIBossCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
-#include "GameFramework/PlayerController.h"
-#include "Navigation/PathFollowingComponent.h"
-#include "NavigationSystem.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Rhythm/BIRhythmSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBIBossPreparation, Log, All);
@@ -17,7 +15,6 @@ DEFINE_LOG_CATEGORY_STATIC(LogBIBossPreparation, Log, All);
 namespace
 {
 	constexpr double IdleBreakStartBeat = 25.0;
-	constexpr float RetreatBuffer = 150.f;
 	const FName PreparationSlot(TEXT("DefaultSlot"));
 	const FName PreparationFinsSlot(TEXT("PreparationFins"));
 	constexpr float IdleBlendTime = 0.15f;
@@ -50,7 +47,7 @@ UBIStateTreeReadyTask::UBIStateTreeReadyTask(const FObjectInitializer& ObjectIni
 
 void UBIStateTreeReadyTask::Configure(UAnimSequenceBase* InIntroAnimation, UAnimSequenceBase* InIdleAnimation,
 	UAnimSequenceBase* InFinsOpenAnimation, UAnimSequenceBase* InFinsSpreadPose, UAnimSequenceBase* InFinsCloseAnimation,
-	UAnimSequenceBase* InChaseTransitionAnimation, float InKeepAwayDistance, float InFinsBlendTime, float InFinsSpreadBlendTime,
+	UAnimSequenceBase* InChaseTransitionAnimation, float InFinsBlendTime, float InFinsSpreadBlendTime,
 	const FBIBossPreparationFinsTiming& InFinsTiming)
 {
 	IntroAnimation = InIntroAnimation;
@@ -59,7 +56,6 @@ void UBIStateTreeReadyTask::Configure(UAnimSequenceBase* InIntroAnimation, UAnim
 	FinsSpreadPose = InFinsSpreadPose;
 	FinsCloseAnimation = InFinsCloseAnimation;
 	ChaseTransitionAnimation = InChaseTransitionAnimation;
-	KeepAwayDistance = InKeepAwayDistance;
 	FinsBlendTime = FMath::Max(0.f, InFinsBlendTime);
 	FinsSpreadBlendTime = FMath::Max(0.f, InFinsSpreadBlendTime);
 	FinsTiming = InFinsTiming;
@@ -68,6 +64,14 @@ void UBIStateTreeReadyTask::Configure(UAnimSequenceBase* InIntroAnimation, UAnim
 void UBIStateTreeReadyTask::Activate()
 {
 	Super::Activate();
+	if (AAIController* Controller = GetAIController())
+	{
+		Controller->StopMovement();
+		if (ABIBossCharacter* Boss = Cast<ABIBossCharacter>(Controller->GetPawn()))
+		{
+			Boss->GetCharacterMovement()->StopMovementImmediately();
+		}
+	}
 	TryStartIntro();
 }
 
@@ -103,7 +107,7 @@ void UBIStateTreeReadyTask::TryStartIntro()
 
 void UBIStateTreeReadyTask::TickTask(float DeltaTime)
 {
-	ABIBossAIController* Controller = Cast<ABIBossAIController>(GetAIController());
+	const AAIController* Controller = GetAIController();
 	const ABIBossCharacter* Boss = Controller ? Cast<ABIBossCharacter>(Controller->GetPawn()) : nullptr;
 	const UWorld* World = Boss ? Boss->GetWorld() : nullptr;
 	const UBIRhythmSubsystem* Rhythm = World ? World->GetSubsystem<UBIRhythmSubsystem>() : nullptr;
@@ -129,7 +133,7 @@ void UBIStateTreeReadyTask::TickTask(float DeltaTime)
 			return;
 		}
 		PreparationMontage = nullptr;
-		Phase = EPhase::KeepingDistance;
+		Phase = EPhase::Idle;
 	}
 
 	const double Beat = Rhythm->GetCurrentBeat();
@@ -143,39 +147,14 @@ void UBIStateTreeReadyTask::TickTask(float DeltaTime)
 		return;
 	}
 
-	if (!IsValid(Controller->TargetPlayer))
+	if (Phase == EPhase::Idle && AnimInstance)
 	{
-		const APlayerController* PlayerController = World->GetFirstPlayerController();
-		Controller->TargetPlayer = PlayerController ? PlayerController->GetPawn() : nullptr;
-		if (Controller->TargetPlayer)
-		{
-			Controller->SetFocus(Controller->TargetPlayer);
-		}
-	}
-
-	const APawn* Target = Controller->TargetPlayer.Get();
-	const int64 BeatIndex = FMath::FloorToInt64(Beat);
-	if (Target && BeatIndex != LastRetreatBeat)
-	{
-		LastRetreatBeat = BeatIndex;
-		RetreatFrom(*Boss, *Target);
-	}
-	if (Phase == EPhase::KeepingDistance && AnimInstance)
-	{
-		UpdateIdleAnimations(*Boss, *AnimInstance, Beat, Rhythm->GetSecondsPerBeat());
+		UpdateIdleAnimations(*AnimInstance, Beat, Rhythm->GetSecondsPerBeat());
 	}
 }
 
-void UBIStateTreeReadyTask::UpdateIdleAnimations(const APawn& Boss, UAnimInstance& AnimInstance, double Beat, double SecondsPerBeat)
+void UBIStateTreeReadyTask::UpdateIdleAnimations(UAnimInstance& AnimInstance, double Beat, double SecondsPerBeat)
 {
-	const bool bStandingStill = GetAIController()->GetMoveStatus() == EPathFollowingStatus::Idle
-		&& Boss.GetVelocity().SizeSquared2D() < FMath::Square(10.0);
-	if (!bStandingStill)
-	{
-		StopIdleAnimations(AnimInstance);
-		return;
-	}
-
 	if (IdleAnimation && !IdleMontage)
 	{
 		const float BlendTime = bBlendFromIntroToIdle ? IntroHandoffBlendTime : IdleBlendTime;
@@ -306,48 +285,6 @@ void UBIStateTreeReadyTask::FinishPreparation(UAnimInstance* AnimInstance, doubl
 	FSimpleDelegate Completion = MoveTemp(OnPrepared);
 	EndTask();
 	Completion.ExecuteIfBound();
-}
-
-void UBIStateTreeReadyTask::RetreatFrom(const APawn& Boss, const APawn& Target)
-{
-	const FVector BossLocation = Boss.GetActorLocation();
-	const FVector TargetLocation = Target.GetActorLocation();
-	const double Distance = FVector::Dist2D(BossLocation, TargetLocation);
-	if (Distance >= KeepAwayDistance)
-	{
-		return;
-	}
-
-	AAIController* Controller = GetAIController();
-	if (Controller->GetMoveStatus() == EPathFollowingStatus::Moving
-		&& FVector::Dist2D(Controller->GetImmediateMoveDestination(), TargetLocation) >= KeepAwayDistance)
-	{
-		return;
-	}
-
-	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(Boss.GetWorld());
-	if (!Nav)
-	{
-		return;
-	}
-
-	const FVector Away = (BossLocation - TargetLocation).GetSafeNormal2D();
-	const FVector RetreatDirection = Away.IsNearlyZero() ? -Boss.GetActorForwardVector() : Away;
-	const double RetreatDistance = KeepAwayDistance - Distance + RetreatBuffer;
-	for (const float Angle : {0.f, -45.f, 45.f, -90.f, 90.f})
-	{
-		const FVector Candidate = BossLocation + RetreatDirection.RotateAngleAxis(Angle, FVector::UpVector) * RetreatDistance;
-		FNavLocation Destination;
-		if (Nav->ProjectPointToNavigation(Candidate, Destination, FVector(100.f, 100.f, 250.f))
-			&& FVector::Dist2D(Destination.Location, TargetLocation) > Distance + 40.0
-			&& Controller->MoveToLocation(Destination.Location, 50.f, false, true, false, true, nullptr, false)
-				== EPathFollowingRequestResult::RequestSuccessful)
-		{
-			UE_LOG(LogBIBossPreparation, Log, TEXT("Boss preparation retreats from %.0f cm toward %.0f cm"),
-				Distance, FVector::Dist2D(Destination.Location, TargetLocation));
-			return;
-		}
-	}
 }
 
 void UBIStateTreeReadyTask::OnDestroy(bool bInOwnerFinished)

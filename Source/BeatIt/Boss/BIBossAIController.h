@@ -75,9 +75,6 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "BI|AI|Preparation")
 	TSoftObjectPtr<UAnimSequenceBase> PreparationChaseTransition;
 
-	UPROPERTY(EditDefaultsOnly, Category = "BI|AI|Preparation", meta = (ClampMin = "0"))
-	float PreparationDistance = 900.f;
-
 	UPROPERTY(Transient)
 	TObjectPtr<UBIStateTreeReadyTask> PreparationTask;
 

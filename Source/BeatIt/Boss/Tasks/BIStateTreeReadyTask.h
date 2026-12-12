@@ -18,7 +18,7 @@ public:
 
 	void Configure(UAnimSequenceBase* InIntroAnimation, UAnimSequenceBase* InIdleAnimation,
 		UAnimSequenceBase* InFinsOpenAnimation, UAnimSequenceBase* InFinsSpreadPose, UAnimSequenceBase* InFinsCloseAnimation,
-		UAnimSequenceBase* InChaseTransitionAnimation, float InKeepAwayDistance, float InFinsBlendTime, float InFinsSpreadBlendTime,
+		UAnimSequenceBase* InChaseTransitionAnimation, float InFinsBlendTime, float InFinsSpreadBlendTime,
 		const FBIBossPreparationFinsTiming& InFinsTiming);
 	FSimpleDelegate OnPrepared;
 
@@ -28,11 +28,10 @@ protected:
 	virtual void OnDestroy(bool bInOwnerFinished) override;
 
 private:
-	enum class EPhase : uint8 { WaitingForAnimation, Intro, KeepingDistance, ChaseTransition };
+	enum class EPhase : uint8 { WaitingForAnimation, Intro, Idle, ChaseTransition };
 
 	void TryStartIntro();
-	void RetreatFrom(const APawn& Boss, const APawn& Target);
-	void UpdateIdleAnimations(const APawn& Boss, UAnimInstance& AnimInstance, double Beat, double SecondsPerBeat);
+	void UpdateIdleAnimations(UAnimInstance& AnimInstance, double Beat, double SecondsPerBeat);
 	void StopIdleAnimations(UAnimInstance& AnimInstance);
 	void FinishPreparation(UAnimInstance* AnimInstance, double Beat);
 
@@ -63,11 +62,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimMontage> FinsMontage;
 
-	float KeepAwayDistance = 0.f;
 	float FinsBlendTime = 0.f;
 	float FinsSpreadBlendTime = 0.f;
 	FBIBossPreparationFinsTiming FinsTiming;
-	int64 LastRetreatBeat = -1;
 	double LastFinsUpdateBeat = -1.0;
 	EPhase Phase = EPhase::WaitingForAnimation;
 	bool bFinsOpen = false;
