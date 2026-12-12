@@ -59,8 +59,8 @@ void ABIPlayerController::BIDebugInvulnerable(bool bEnabled)
 	UAbilitySystemComponent* ASC = nullptr;
 	if (bEnabled)
 	{
-		const ABICharacterBase* Player = Cast<ABICharacterBase>(GetPawn());
-		ASC = Player ? Player->GetAbilitySystemComponent() : nullptr;
+		const ABICharacterBase* PlayerCharacter = Cast<ABICharacterBase>(GetPawn());
+		ASC = PlayerCharacter ? PlayerCharacter->GetAbilitySystemComponent() : nullptr;
 		if (!ASC)
 		{
 			ClientMessage(TEXT("BI debug invulnerability requires a possessed player character."));
