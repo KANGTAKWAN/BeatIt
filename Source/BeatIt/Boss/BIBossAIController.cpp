@@ -1,7 +1,7 @@
 #include "Boss/BIBossAIController.h"
 
 #include "Animation/AnimSequenceBase.h"
-#include "Boss/Tasks/BIAITask_BossPreparation.h"
+#include "Boss/Tasks/BIStateTreeReadyTask.h"
 #include "Components/StateTreeAIComponent.h"
 #include "Engine/World.h"
 #include "Game/BIGameState.h"
@@ -87,7 +87,7 @@ void ABIBossAIController::StartPreparation()
 		return;
 	}
 
-	PreparationTask = UAITask::NewAITask<UBIAITask_BossPreparation>(*this);
+	PreparationTask = UAITask::NewAITask<UBIStateTreeReadyTask>(*this);
 	PreparationTask->Configure(PreparationIntro.LoadSynchronous(), PreparationIdle.LoadSynchronous(), PreparationFinsOpen.LoadSynchronous(),
 		PreparationFinsSpread.LoadSynchronous(), PreparationFinsClose.LoadSynchronous(),
 		PreparationChaseTransition.LoadSynchronous(), PreparationDistance,
@@ -98,7 +98,7 @@ void ABIBossAIController::StartPreparation()
 
 void ABIBossAIController::StopPreparation()
 {
-	if (UBIAITask_BossPreparation* Task = PreparationTask.Get())
+	if (UBIStateTreeReadyTask* Task = PreparationTask.Get())
 	{
 		PreparationTask = nullptr;
 		Task->EndTask();

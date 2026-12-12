@@ -10,7 +10,7 @@ BIBossAttackMontage::FPlaybackSettings BIBossAttackMontage::CalculatePlaybackSet
 	Settings.PlayRate = FMath::Min(2.5f, static_cast<float>(ContactTime / SecondsUntilHit));
 	Settings.StartTime = FMath::Max(0.f, ContactTime - Settings.PlayRate * static_cast<float>(SecondsUntilHit));
 
-	float MaxBlendIn = 0.12f;
+	float MaxBlendIn = 0.22f;
 	if (PreviousMontage)
 	{
 		// Give a repeated swing more time to blend from recovery back into its windup.
@@ -18,7 +18,7 @@ BIBossAttackMontage::FPlaybackSettings BIBossAttackMontage::CalculatePlaybackSet
 	}
 	Settings.BlendIn.Blend.BlendTime = FMath::Min(MaxBlendIn, static_cast<float>(SecondsUntilHit) * 0.8f);
 	Settings.BlendIn.Blend.BlendOption = EAlphaBlendOption::HermiteCubic;
-	Settings.BlendOut.Blend.BlendTime = 0.18f;
+	Settings.BlendOut.Blend.BlendTime = 0.24f;
 	Settings.BlendOut.Blend.BlendOption = EAlphaBlendOption::HermiteCubic;
 	return Settings;
 }

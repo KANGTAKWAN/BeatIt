@@ -1,4 +1,4 @@
-#include "Boss/Tasks/BIAITask_BossPreparation.h"
+#include "Boss/Tasks/BIStateTreeReadyTask.h"
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -16,7 +16,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogBIBossPreparation, Log, All);
 
 namespace
 {
-	constexpr double CombatStartBeat = 30.0;
+	constexpr double IdleBreakStartBeat = 25.0;
 	constexpr float RetreatBuffer = 150.f;
 	const FName PreparationSlot(TEXT("DefaultSlot"));
 	const FName PreparationFinsSlot(TEXT("PreparationFins"));
@@ -42,13 +42,13 @@ namespace
 	}
 }
 
-UBIAITask_BossPreparation::UBIAITask_BossPreparation(const FObjectInitializer& ObjectInitializer)
+UBIStateTreeReadyTask::UBIStateTreeReadyTask(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
 	bTickingTask = true;
 }
 
-void UBIAITask_BossPreparation::Configure(UAnimSequenceBase* InIntroAnimation, UAnimSequenceBase* InIdleAnimation,
+void UBIStateTreeReadyTask::Configure(UAnimSequenceBase* InIntroAnimation, UAnimSequenceBase* InIdleAnimation,
 	UAnimSequenceBase* InFinsOpenAnimation, UAnimSequenceBase* InFinsSpreadPose, UAnimSequenceBase* InFinsCloseAnimation,
 	UAnimSequenceBase* InChaseTransitionAnimation, float InKeepAwayDistance, float InFinsBlendTime, float InFinsSpreadBlendTime,
 	const FBIBossPreparationFinsTiming& InFinsTiming)
@@ -65,13 +65,13 @@ void UBIAITask_BossPreparation::Configure(UAnimSequenceBase* InIntroAnimation, U
 	FinsTiming = InFinsTiming;
 }
 
-void UBIAITask_BossPreparation::Activate()
+void UBIStateTreeReadyTask::Activate()
 {
 	Super::Activate();
 	TryStartIntro();
 }
 
-void UBIAITask_BossPreparation::TryStartIntro()
+void UBIStateTreeReadyTask::TryStartIntro()
 {
 	const AAIController* Controller = GetAIController();
 	const ABIBossCharacter* Boss = Controller ? Cast<ABIBossCharacter>(Controller->GetPawn()) : nullptr;
@@ -101,7 +101,7 @@ void UBIAITask_BossPreparation::TryStartIntro()
 	}
 }
 
-void UBIAITask_BossPreparation::TickTask(float DeltaTime)
+void UBIStateTreeReadyTask::TickTask(float DeltaTime)
 {
 	ABIBossAIController* Controller = Cast<ABIBossAIController>(GetAIController());
 	const ABIBossCharacter* Boss = Controller ? Cast<ABIBossCharacter>(Controller->GetPawn()) : nullptr;
@@ -137,7 +137,7 @@ void UBIAITask_BossPreparation::TickTask(float DeltaTime)
 	{
 		return;
 	}
-	if (Beat >= CombatStartBeat)
+	if (Beat >= IdleBreakStartBeat)
 	{
 		FinishPreparation(AnimInstance, Beat);
 		return;
@@ -166,7 +166,7 @@ void UBIAITask_BossPreparation::TickTask(float DeltaTime)
 	}
 }
 
-void UBIAITask_BossPreparation::UpdateIdleAnimations(const APawn& Boss, UAnimInstance& AnimInstance, double Beat, double SecondsPerBeat)
+void UBIStateTreeReadyTask::UpdateIdleAnimations(const APawn& Boss, UAnimInstance& AnimInstance, double Beat, double SecondsPerBeat)
 {
 	const bool bStandingStill = GetAIController()->GetMoveStatus() == EPathFollowingStatus::Idle
 		&& Boss.GetVelocity().SizeSquared2D() < FMath::Square(10.0);
@@ -252,7 +252,7 @@ void UBIAITask_BossPreparation::UpdateIdleAnimations(const APawn& Boss, UAnimIns
 	}
 }
 
-void UBIAITask_BossPreparation::StopIdleAnimations(UAnimInstance& AnimInstance)
+void UBIStateTreeReadyTask::StopIdleAnimations(UAnimInstance& AnimInstance)
 {
 	if (FinsMontage)
 	{
@@ -268,7 +268,7 @@ void UBIAITask_BossPreparation::StopIdleAnimations(UAnimInstance& AnimInstance)
 	LastFinsUpdateBeat = -1.0;
 }
 
-void UBIAITask_BossPreparation::FinishPreparation(UAnimInstance* AnimInstance, double Beat)
+void UBIStateTreeReadyTask::FinishPreparation(UAnimInstance* AnimInstance, double Beat)
 {
 	if (Phase != EPhase::ChaseTransition)
 	{
@@ -308,7 +308,7 @@ void UBIAITask_BossPreparation::FinishPreparation(UAnimInstance* AnimInstance, d
 	Completion.ExecuteIfBound();
 }
 
-void UBIAITask_BossPreparation::RetreatFrom(const APawn& Boss, const APawn& Target)
+void UBIStateTreeReadyTask::RetreatFrom(const APawn& Boss, const APawn& Target)
 {
 	const FVector BossLocation = Boss.GetActorLocation();
 	const FVector TargetLocation = Target.GetActorLocation();
@@ -350,7 +350,7 @@ void UBIAITask_BossPreparation::RetreatFrom(const APawn& Boss, const APawn& Targ
 	}
 }
 
-void UBIAITask_BossPreparation::OnDestroy(bool bInOwnerFinished)
+void UBIStateTreeReadyTask::OnDestroy(bool bInOwnerFinished)
 {
 	OnPrepared.Unbind();
 	if (AAIController* Controller = GetAIController())

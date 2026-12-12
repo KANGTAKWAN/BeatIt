@@ -6,7 +6,7 @@
 #include "BIBossAIController.generated.h"
 
 class UStateTreeAIComponent;
-class UBIAITask_BossPreparation;
+class UBIStateTreeReadyTask;
 class UAnimSequenceBase;
 
 /**
@@ -79,7 +79,7 @@ private:
 	float PreparationDistance = 900.f;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UBIAITask_BossPreparation> PreparationTask;
+	TObjectPtr<UBIStateTreeReadyTask> PreparationTask;
 
 	/** 경기가 끝나면 StateTree·이동·바라보기를 모두 멈춘다. */
 	UFUNCTION()

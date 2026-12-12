@@ -2,19 +2,19 @@
 
 #include "Tasks/AITask.h"
 #include "Boss/BIBossPreparationFinsTiming.h"
-#include "BIAITask_BossPreparation.generated.h"
+#include "BIStateTreeReadyTask.generated.h"
 
 class UAnimMontage;
 class UAnimInstance;
 class UAnimSequenceBase;
 
 UCLASS()
-class UBIAITask_BossPreparation : public UAITask
+class UBIStateTreeReadyTask : public UAITask
 {
 	GENERATED_BODY()
 
 public:
-	explicit UBIAITask_BossPreparation(const FObjectInitializer& ObjectInitializer);
+	explicit UBIStateTreeReadyTask(const FObjectInitializer& ObjectInitializer);
 
 	void Configure(UAnimSequenceBase* InIntroAnimation, UAnimSequenceBase* InIdleAnimation,
 		UAnimSequenceBase* InFinsOpenAnimation, UAnimSequenceBase* InFinsSpreadPose, UAnimSequenceBase* InFinsCloseAnimation,
