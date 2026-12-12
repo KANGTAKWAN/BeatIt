@@ -2,6 +2,7 @@
 
 namespace BITags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Event_Dance_Start, "Event.Dance.Start");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Attack, "Ability.Attack", "공격 Ability 공통(서로 막기)");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Dodge, "Ability.Dodge", "회피 Ability(공격 중에는 막힘)");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Block, "Ability.Block", "막기 Ability(공격·회피 중에는 막힘, 회피가 취소시킴)");

@@ -1,19 +1,34 @@
-﻿#include "Player/BIPlayerCharacter.h"
+#include "Player/BIPlayerCharacter.h"
 
 #include "AbilitySystemComponent.h"
+#include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "GAS/Abilities/BIPlayerDanceAbility.h"
 #include "GAS/BIAttributeSet.h"
 #include "GAS/BIGameplayTags.h"
+#include "Rhythm/BIRhythmSubsystem.h"
 #include "TimerManager.h"
 #include "InputActionValue.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	DEFINE_LOG_CATEGORY_STATIC(LogBIPlayerDance, Log, All);
+}
 
 ABIPlayerCharacter::ABIPlayerCharacter()
 {
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> DanceAsset(
+		TEXT("/Game/BeatIt/Jackson/AS_JacksonJustBeatIt.AS_JacksonJustBeatIt"));
+	DanceAnimation = DanceAsset.Object;
+
 	// 카메라만 마우스를 따라 돌고, 몸은 이동 방향으로 돈다.
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
@@ -34,6 +49,16 @@ ABIPlayerCharacter::ABIPlayerCharacter()
 }
 
 #pragma region Lifecycle
+void ABIPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UBIRhythmSubsystem* Rhythm = GetWorld()->GetSubsystem<UBIRhythmSubsystem>(); Rhythm && PendingDanceBeat)
+	{
+		Rhythm->CancelScheduledBeat(PendingDanceBeat);
+	}
+	AbilitySystem->CancelAbilityHandle(DanceAbilityHandle);
+	Super::EndPlay(EndPlayReason);
+}
+
 void ABIPlayerCharacter::NotifyControllerChanged()
 {
 	Super::NotifyControllerChanged();
@@ -43,6 +68,10 @@ void ABIPlayerCharacter::NotifyControllerChanged()
 void ABIPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
+	if (!DanceAction)
+	{
+		AddMappingContexts();
+	}
 	BindInputActions(CastChecked<UEnhancedInputComponent>(PlayerInputComponent));
 }
 #pragma endregion
@@ -60,12 +89,32 @@ void ABIPlayerCharacter::AddMappingContexts()
 			{
 				Subsystem->AddMappingContext(Context, 0);
 			}
+			if (!DanceMappingContext)
+			{
+				DanceAction = NewObject<UInputAction>(this);
+				DanceKey2Action = NewObject<UInputAction>(this);
+				DanceKey3Action = NewObject<UInputAction>(this);
+				DanceKey4Action = NewObject<UInputAction>(this);
+				DanceMappingContext = NewObject<UInputMappingContext>(this);
+				DanceMappingContext->MapKey(DanceAction, EKeys::One);
+				DanceMappingContext->MapKey(DanceKey2Action, EKeys::Two);
+				DanceMappingContext->MapKey(DanceKey3Action, EKeys::Three);
+				DanceMappingContext->MapKey(DanceKey4Action, EKeys::Four);
+			}
+			Subsystem->AddMappingContext(DanceMappingContext, 0);
 		}
 	}
 }
 
 void ABIPlayerCharacter::BindInputActions(UEnhancedInputComponent* Input)
 {
+	if (DanceAction)
+	{
+		Input->BindAction(DanceAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::PlayDanceFromStart);
+		Input->BindAction(DanceKey2Action, ETriggerEvent::Started, this, &ABIPlayerCharacter::PlayDanceFromKey2);
+		Input->BindAction(DanceKey3Action, ETriggerEvent::Started, this, &ABIPlayerCharacter::PlayDanceFromKey3);
+		Input->BindAction(DanceKey4Action, ETriggerEvent::Started, this, &ABIPlayerCharacter::PlayDanceFromKey4);
+	}
 	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ABIPlayerCharacter::Move);
 	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &ABIPlayerCharacter::Look);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ABIPlayerCharacter::OnJumpPressed);
@@ -96,10 +145,70 @@ void ABIPlayerCharacter::Look(const FInputActionValue& Value)
 }
 #pragma endregion
 
+void ABIPlayerCharacter::PlayDanceFromStart()
+{
+	QueueDance(0.f);
+}
+
+void ABIPlayerCharacter::PlayDanceFromKey2()
+{
+	QueueDance(DanceKey2StartTime);
+}
+
+void ABIPlayerCharacter::PlayDanceFromKey3()
+{
+	QueueDance(DanceKey3StartTime);
+}
+
+void ABIPlayerCharacter::PlayDanceFromKey4()
+{
+	QueueDance(DanceKey4StartTime);
+}
+
+void ABIPlayerCharacter::QueueDance(float StartTime)
+{
+	UBIRhythmSubsystem* Rhythm = GetWorld()->GetSubsystem<UBIRhythmSubsystem>();
+	if (!Rhythm || !DanceAnimation || Attributes->GetHealth() <= 0.f)
+	{
+		return;
+	}
+
+	const double CurrentBeat = Rhythm->GetCurrentBeat();
+	if (CurrentBeat < 0.0)
+	{
+		return;
+	}
+
+	Rhythm->CancelScheduledBeat(PendingDanceBeat);
+	const double TargetBeat = FMath::FloorToDouble(CurrentBeat) + 1.0;
+	PendingDanceBeat = Rhythm->ScheduleAtBeat(TargetBeat,
+		FBIBeatCallback::CreateUObject(this, &ABIPlayerCharacter::ActivateDanceAbility, StartTime));
+	UE_LOG(LogBIPlayerDance, Verbose, TEXT("Dance queued for beat %.0f (input at %.3f)"), TargetBeat, CurrentBeat);
+}
+
+void ABIPlayerCharacter::ActivateDanceAbility(double CurrentBeat, float StartTime)
+{
+	PendingDanceBeat = 0;
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	FGameplayEventData Payload;
+	Payload.EventTag = BITags::Event_Dance_Start;
+	Payload.EventMagnitude = StartTime;
+	UE_LOG(LogBIPlayerDance, Verbose, TEXT("Dance dispatch at beat %.3f"), CurrentBeat);
+	AbilitySystem->HandleGameplayEvent(Payload.EventTag, &Payload);
+}
+
 #pragma region GAS
 void ABIPlayerCharacter::InitAbilitySystem()
 {
 	Super::InitAbilitySystem();
+	if (!DanceAbilityHandle.IsValid())
+	{
+		DanceAbilityHandle = AbilitySystem->GiveAbility(FGameplayAbilitySpec(UBIPlayerDanceAbility::StaticClass()));
+	}
 
 	// 부여(Give) = "이 ASC가 이 Ability를 쓸 수 있다"고 등록. 실행은 입력이 들어올 때.
 	if (JumpAbility)

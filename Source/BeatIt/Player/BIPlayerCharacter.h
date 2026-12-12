@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Character/BICharacterBase.h"
@@ -8,6 +8,7 @@
 #include "BIPlayerCharacter.generated.h"
 
 class UCameraComponent;
+class UAnimSequence;
 class UEnhancedInputComponent;
 class UGameplayAbility;
 class UGameplayEffect;
@@ -29,10 +30,13 @@ class BEATIT_API ABIPlayerCharacter : public ABICharacterBase
 
 public:
 	ABIPlayerCharacter();
+	UAnimSequence* GetDanceAnimation() const { return DanceAnimation; }
+	float GetDanceHealFractionPerSecond() const { return DanceHealFractionPerSecond; }
 
 #pragma region Lifecycle
 	// 엔진이 정해진 순간에 부르는 콜백. 실제 일은 아래 영역의 함수에 맡긴다.
 protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void NotifyControllerChanged() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 #pragma endregion
@@ -86,6 +90,46 @@ private:
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 #pragma endregion
+
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Dance")
+	TObjectPtr<UAnimSequence> DanceAnimation;
+
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Dance", meta = (ClampMin = "0", Units = "s", DisplayName = "Dance Key 2 Start Time"))
+	float DanceKey2StartTime = 7.666667f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Dance", meta = (ClampMin = "0", Units = "s", DisplayName = "Dance Key 3 Start Time"))
+	float DanceKey3StartTime = 0.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Dance", meta = (ClampMin = "0", Units = "s", DisplayName = "Dance Key 4 Start Time"))
+	float DanceKey4StartTime = 0.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Dance", meta = (ClampMin = "0", ClampMax = "1"))
+	float DanceHealFractionPerSecond = 0.1f;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> DanceAction;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> DanceKey2Action;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> DanceKey3Action;
+
+	UPROPERTY()
+	TObjectPtr<UInputAction> DanceKey4Action;
+
+	UPROPERTY()
+	TObjectPtr<UInputMappingContext> DanceMappingContext;
+
+	uint64 PendingDanceBeat = 0;
+	FGameplayAbilitySpecHandle DanceAbilityHandle;
+
+	void PlayDanceFromStart();
+	void PlayDanceFromKey2();
+	void PlayDanceFromKey3();
+	void PlayDanceFromKey4();
+	void QueueDance(float StartTime);
+	void ActivateDanceAbility(double CurrentBeat, float StartTime);
 
 #pragma region GAS
 protected:
