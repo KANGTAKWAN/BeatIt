@@ -3,7 +3,6 @@
 #include "AIController.h"
 #include "AbilitySystemComponent.h"
 #include "Boss/BIBossCharacter.h"
-#include "GAS/Abilities/BIBossAttackAbility.h"
 #include "StateTreeExecutionContext.h"
 
 EStateTreeRunStatus FBIStateTreeAttackTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
@@ -15,21 +14,13 @@ EStateTreeRunStatus FBIStateTreeAttackTask::EnterState(FStateTreeExecutionContex
 		return EStateTreeRunStatus::Failed;
 	}
 
-	UAbilitySystemComponent* ASC = Boss->GetAbilitySystemComponent();
-	const FGameplayAbilitySpec* Attack = ASC->FindAbilitySpecFromClass(Boss->GetAttackAbilityClass());
-	UBIBossAttackAbility* AttackAbility = Attack ? Cast<UBIBossAttackAbility>(Attack->GetPrimaryInstance()) : nullptr;
-	if (!AttackAbility)
+	const FGameplayAbilitySpecHandle AttackHandle = Boss->TryActivatePreparedAttack();
+	if (!AttackHandle.IsValid())
 	{
 		return EStateTreeRunStatus::Failed;
 	}
 
-	const FGameplayAbilitySpecHandle AttackHandle = Attack->Handle;
-	if (!AttackAbility->TryActivatePreparedAttackPattern(*ASC, AttackHandle))
-	{
-		return EStateTreeRunStatus::Failed;
-	}
-
-	Data.AbilitySystem = ASC;
+	Data.AbilitySystem = Boss->GetAbilitySystemComponent();
 	Data.AttackHandle = AttackHandle;
 	return EStateTreeRunStatus::Running;
 }

@@ -19,17 +19,55 @@ ABIBossCharacter::ABIBossCharacter()
 
 	ConfigureMovement();
 
-	AttackAbilityClass = UBIBossAttackAbility::StaticClass();
+	AttackAbilityClasses = {UBIBossSwingAbility::StaticClass(), UBIBossSmashAbility::StaticClass(),
+		UBIBossRollingChargeAbility::StaticClass()};
 }
 
 void ABIBossCharacter::InitAbilitySystem()
 {
 	Super::InitAbilitySystem();
 
-	if (AttackAbilityClass && !AbilitySystem->FindAbilitySpecFromClass(AttackAbilityClass))
+	PreparedAttackHandle = FGameplayAbilitySpecHandle();
+	for (const TSubclassOf<UBIBossAttackAbility>& AttackClass : AttackAbilityClasses)
 	{
-		AbilitySystem->GiveAbility(FGameplayAbilitySpec(AttackAbilityClass));
+		if (AttackClass && !AttackClass->HasAnyClassFlags(CLASS_Abstract) && !AbilitySystem->FindAbilitySpecFromClass(AttackClass))
+		{
+			AbilitySystem->GiveAbility(FGameplayAbilitySpec(AttackClass));
+		}
 	}
+}
+
+FGameplayAbilitySpecHandle ABIBossCharacter::PrepareAttackAbility()
+{
+	if (AbilitySystem->FindAbilitySpecFromHandle(PreparedAttackHandle))
+	{
+		return PreparedAttackHandle;
+	}
+
+	PreparedAttackHandle = FGameplayAbilitySpecHandle();
+	TArray<FGameplayAbilitySpecHandle, TInlineAllocator<3>> Candidates;
+	for (const TSubclassOf<UBIBossAttackAbility>& AttackClass : AttackAbilityClasses)
+	{
+		const FGameplayAbilitySpec* Spec = AttackClass ? AbilitySystem->FindAbilitySpecFromClass(AttackClass) : nullptr;
+		const UBIBossAttackAbility* Attack = Spec ? Cast<UBIBossAttackAbility>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Attack && !Spec->IsActive() && Attack->HasValidAttackPattern())
+		{
+			Candidates.AddUnique(Spec->Handle);
+		}
+	}
+
+	if (!Candidates.IsEmpty())
+	{
+		PreparedAttackHandle = Candidates[FMath::RandHelper(Candidates.Num())];
+	}
+	return PreparedAttackHandle;
+}
+
+FGameplayAbilitySpecHandle ABIBossCharacter::TryActivatePreparedAttack()
+{
+	const FGameplayAbilitySpecHandle Handle = PrepareAttackAbility();
+	PreparedAttackHandle = FGameplayAbilitySpecHandle();
+	return Handle.IsValid() && AbilitySystem->TryActivateAbility(Handle) ? Handle : FGameplayAbilitySpecHandle();
 }
 
 #pragma region Movement

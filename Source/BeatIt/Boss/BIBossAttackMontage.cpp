@@ -1,0 +1,24 @@
+#include "Boss/BIBossAttackMontage.h"
+
+#include "Animation/AnimSequenceBase.h"
+
+BIBossAttackMontage::FPlaybackSettings BIBossAttackMontage::CalculatePlaybackSettings(
+	const UAnimSequenceBase& Sequence, const UAnimMontage* PreviousMontage, float ContactTime, double SecondsUntilHit)
+{
+	FPlaybackSettings Settings;
+	ContactTime = FMath::Clamp(ContactTime, 0.01f, Sequence.GetPlayLength());
+	Settings.PlayRate = FMath::Min(2.5f, static_cast<float>(ContactTime / SecondsUntilHit));
+	Settings.StartTime = FMath::Max(0.f, ContactTime - Settings.PlayRate * static_cast<float>(SecondsUntilHit));
+
+	float MaxBlendIn = 0.12f;
+	if (PreviousMontage)
+	{
+		// Give a repeated swing more time to blend from recovery back into its windup.
+		MaxBlendIn = PreviousMontage->GetFirstAnimReference() == &Sequence ? 0.34f : 0.24f;
+	}
+	Settings.BlendIn.Blend.BlendTime = FMath::Min(MaxBlendIn, static_cast<float>(SecondsUntilHit) * 0.8f);
+	Settings.BlendIn.Blend.BlendOption = EAlphaBlendOption::HermiteCubic;
+	Settings.BlendOut.Blend.BlendTime = 0.18f;
+	Settings.BlendOut.Blend.BlendOption = EAlphaBlendOption::HermiteCubic;
+	return Settings;
+}

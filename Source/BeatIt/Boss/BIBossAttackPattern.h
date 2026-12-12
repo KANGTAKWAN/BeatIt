@@ -23,6 +23,9 @@ struct FBIBossPatternHit
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timing")
 	bool bJumpOnWindup = false;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timing", meta = (ClampMin = "1.0", EditCondition = "bJumpOnWindup"))
+	float WindupJumpHeightMultiplier = 1.f;
+
 	/** 타격 박 이후 목표 뒤로 이동하는 거리(cm). 0이면 제자리에서 공격한다. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0"))
 	float PassThroughDistance = 0.f;

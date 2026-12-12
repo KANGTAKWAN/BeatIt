@@ -60,14 +60,10 @@ EStateTreeRunStatus FBIStateTreeChaseTask::UpdateChase(FInstanceDataType& Data, 
 	if (ABIBossCharacter* Boss = Cast<ABIBossCharacter>(Pawn))
 	{
 		UAbilitySystemComponent* ASC = Boss->GetAbilitySystemComponent();
-		if (const FGameplayAbilitySpec* Attack = ASC->FindAbilitySpecFromClass(Boss->GetAttackAbilityClass()))
+		if (const FGameplayAbilitySpec* Attack = ASC->FindAbilitySpecFromHandle(Boss->PrepareAttackAbility()))
 		{
 			UGameplayAbility* AbilityInstance = Attack->GetPrimaryInstance();
 			UBIBossAttackAbility* AttackAbility = Cast<UBIBossAttackAbility>(AbilityInstance);
-			if (AttackAbility)
-			{
-				AttackAbility->PrepareAttackPattern();
-			}
 			const bool bInExtendedRange = AttackAbility && AttackAbility->IsInExtendedAttackRange(Data.DistanceToTarget);
 			const bool bInAttackRange = bInExtendedRange || Data.AIController->GetPathFollowingComponent()->HasReached(
 				Target, EPathFollowingReachMode::OverlapAgentAndGoal, AcceptanceRadius);

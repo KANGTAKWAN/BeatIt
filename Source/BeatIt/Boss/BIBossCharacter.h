@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayAbilitySpecHandle.h"
 #include "Character/BICharacterBase.h"
 #include "BIBossCharacter.generated.h"
 
@@ -15,7 +16,8 @@ class BEATIT_API ABIBossCharacter : public ABICharacterBase
 public:
 	ABIBossCharacter();
 
-	TSubclassOf<UBIBossAttackAbility> GetAttackAbilityClass() const { return AttackAbilityClass; }
+	FGameplayAbilitySpecHandle PrepareAttackAbility();
+	FGameplayAbilitySpecHandle TryActivatePreparedAttack();
 
 protected:
 	virtual void BeginPlay() override;
@@ -26,5 +28,7 @@ private:
 	void ConnectHealthToHUD();
 
 	UPROPERTY(EditDefaultsOnly, Category = "BI|Attack")
-	TSubclassOf<UBIBossAttackAbility> AttackAbilityClass;
+	TArray<TSubclassOf<UBIBossAttackAbility>> AttackAbilityClasses;
+
+	FGameplayAbilitySpecHandle PreparedAttackHandle;
 };
