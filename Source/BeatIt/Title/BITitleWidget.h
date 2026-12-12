@@ -3,9 +3,9 @@
 #include "Blueprint/UserWidget.h"
 #include "BITitleWidget.generated.h"
 
-class SButton;
+class UButton;
 
-UCLASS()
+UCLASS(Abstract)
 class UBITitleWidget : public UUserWidget
 {
 	GENERATED_BODY()
@@ -14,11 +14,18 @@ public:
 	void FocusStartButton(APlayerController& Controller);
 
 protected:
-	virtual TSharedRef<SWidget> RebuildWidget() override;
-	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
+	virtual void NativeOnInitialized() override;
 
 private:
-	FReply StartGame();
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> StartButton;
 
-	TSharedPtr<SButton> StartButton;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> QuitButton;
+
+	UFUNCTION()
+	void StartGame();
+
+	UFUNCTION()
+	void QuitGame();
 };

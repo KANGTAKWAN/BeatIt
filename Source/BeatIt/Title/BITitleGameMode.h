@@ -20,7 +20,7 @@ protected:
 	virtual void StartPlay() override;
 
 private:
-	UPROPERTY(Transient)
-	TObjectPtr<UBITitleWidget> TitleWidget;
+	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
+	TSubclassOf<UBITitleWidget> TitleWidgetClass;
 	bool bStartingMatch = false;
 };

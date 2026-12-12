@@ -29,9 +29,15 @@ void ABITitleGameMode::StartPlay()
 		return;
 	}
 
-	TitleWidget = CreateWidget<UBITitleWidget>(Controller);
-	if (TitleWidget && TitleWidget->AddToPlayerScreen())
+	if (!TitleWidgetClass)
 	{
-		TitleWidget->FocusStartButton(*Controller);
+		UE_LOG(LogTemp, Error, TEXT("Set TitleWidgetClass on the title game mode."));
+		return;
+	}
+
+	UBITitleWidget* Widget = CreateWidget<UBITitleWidget>(Controller, TitleWidgetClass);
+	if (Widget && Widget->AddToPlayerScreen())
+	{
+		Widget->FocusStartButton(*Controller);
 	}
 }

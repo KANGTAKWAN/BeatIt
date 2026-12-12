@@ -6,6 +6,7 @@
 #include "Boss/BIBossAIController.h"
 #include "GAS/Abilities/BIBossAttackAbility.h"
 #include "Navigation/PathFollowingComponent.h"
+#include "Rhythm/BIRhythmSubsystem.h"
 #include "StateTreeExecutionContext.h"
 
 EStateTreeRunStatus FBIStateTreeChaseTask::EnterState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const
@@ -57,7 +58,11 @@ EStateTreeRunStatus FBIStateTreeChaseTask::UpdateChase(FInstanceDataType& Data, 
 
 	// 내비게이션은 이 거리에 두 캐릭터의 충돌 캡슐 반경을 더한다.
 	constexpr float AcceptanceRadius = UBIBossAttackAbility::MeleeAcceptanceRadius;
-	if (ABIBossCharacter* Boss = Cast<ABIBossCharacter>(Pawn))
+	// 56박 전에는 돌진 사거리에서도 멈추지 않고 근접 거리까지 추격한다.
+	constexpr double FirstAttackBeat = 56.0;
+	const UBIRhythmSubsystem* Rhythm = Pawn->GetWorld()->GetSubsystem<UBIRhythmSubsystem>();
+	ABIBossCharacter* Boss = Cast<ABIBossCharacter>(Pawn);
+	if (Boss && Rhythm && Rhythm->IsBeatClockRunning() && Rhythm->GetCurrentBeat() >= FirstAttackBeat)
 	{
 		UAbilitySystemComponent* ASC = Boss->GetAbilitySystemComponent();
 		if (const FGameplayAbilitySpec* Attack = ASC->FindAbilitySpecFromHandle(Boss->PrepareAttackAbility()))
