@@ -13,6 +13,7 @@ ABIGameMode::ABIGameMode()
 	// 이 클래스의 코드가 ABIGameState에 의존하므로 C++에서 고정한다.
 	// PlayerController 등 에셋 쪽 클래스는 BP_BIGameMode에서 지정한다.
 	GameStateClass = ABIGameState::StaticClass();
+	TitleLevel = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/BeatIt/Maps/Lvl_BeatItTitle.Lvl_BeatItTitle")));
 }
 
 void ABIGameMode::StartPlay()
