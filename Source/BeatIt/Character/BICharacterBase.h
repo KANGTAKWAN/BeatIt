@@ -10,6 +10,8 @@ class UBIAttributeSet;
 class UGameplayEffect;
 struct FOnAttributeChangeData;
 struct FBIRollFire;
+class UBISoundSlots;
+enum class EBIAnimationSound : uint8;
 
 USTRUCT(BlueprintType)
 struct FBIFireAttachment
@@ -38,6 +40,11 @@ class BEATIT_API ABICharacterBase : public ACharacter, public IAbilitySystemInte
 public:
 	ABICharacterBase();
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "BI|Audio")
+	TObjectPtr<UBISoundSlots> SoundSlots;
+
+	bool AcceptSoundNotify(EBIAnimationSound Slot, int32 MontageInstanceID);
+
 	TSharedPtr<FBIRollFire> ShowRollFire();
 
 protected:
@@ -61,6 +68,10 @@ protected:
 #endif
 
 private:
+	// 애님 노티파이는 여러 캐릭터가 공유하므로 중복 방지 기록은 캐릭터마다 보관한다.
+	int32 LastFinsSoundMontage = INDEX_NONE;
+	double LastFootstepTime = -1.0;
+
 	void PrepareRollFire(bool bPreview = false);
 	TArray<TWeakObjectPtr<class UMaterialBillboardComponent>> Flames;
 	TWeakPtr<FBIRollFire> ActiveFire;

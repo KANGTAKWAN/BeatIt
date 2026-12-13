@@ -1,6 +1,8 @@
 #include "Character/BICharacterBase.h"
 
 #include "AbilitySystemComponent.h"
+#include "Audio/BISoundSlots.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -184,4 +186,27 @@ TSharedPtr<FBIRollFire> ABICharacterBase::ShowRollFire()
 	UE_LOG(LogBICharacter, Log, TEXT("RollFire started %s: %d components, material=%s, compiling=%d"),
 		*GetName(), Fire->Components.Num(), *GetNameSafe(FireMaterial.Get()), FireMaterial && FireMaterial->IsCompiling());
 	return Fire;
+}
+
+bool ABICharacterBase::AcceptSoundNotify(EBIAnimationSound Slot, int32 MontageInstanceID)
+{
+	if (Slot == EBIAnimationSound::FinsOpen && MontageInstanceID != INDEX_NONE)
+	{
+		// 지느러미를 펼친 채 유지하는 루프에서 첫 회만 재생한다.
+		if (LastFinsSoundMontage == MontageInstanceID)
+		{
+			return false;
+		}
+		LastFinsSoundMontage = MontageInstanceID;
+	}
+	if (Slot == EBIAnimationSound::Footsteps)
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (!GetCharacterMovement()->IsMovingOnGround() || GetVelocity().IsNearlyZero() || Now - LastFootstepTime < 0.1)
+		{
+			return false;
+		}
+		LastFootstepTime = Now;
+	}
+	return true;
 }
