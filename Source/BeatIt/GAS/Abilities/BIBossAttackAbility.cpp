@@ -10,6 +10,8 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Player/BIPlayerCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
 #include "GAS/BIGameplayTags.h"
@@ -101,6 +103,7 @@ void UBIBossAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Hand
 	BossCharacter = Boss;
 	AttackTarget = Controller->TargetPlayer;
 	ActiveAttackPattern = AttackPattern;
+	UsedLightReactions.Reset();
 	UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss attack pattern: %s (ability: %s)"),
 		*GetNameSafe(ActiveAttackPattern.Get()), *GetNameSafe(GetClass()));
 	Timeline.Start(*Rhythm, *ActiveAttackPattern, FSimpleDelegate::CreateUObject(this, &UBIBossAttackAbility::HandleAttackFinished, true));
@@ -258,6 +261,10 @@ void UBIBossAttackAbility::HandleAttackImpact(ABIBossCharacter& Boss, APawn& Tar
 	const BIBossAttackHit::FAppliedDamage Damage = BIBossAttackHit::Apply(*this, Boss, Target, *Beat.Hit, ActiveAttackPattern->DamageEffect);
 	if (Damage.Spec.IsValid())
 	{
+		if (ABIPlayerCharacter* Player = Cast<ABIPlayerCharacter>(&Target))
+		{
+			Player->PlayHitReaction(Beat.Hit->HitReaction, UsedLightReactions);
+		}
 		OnDamageApplied(*Beat.Hit, Beat.HitBeat, *Damage.TargetASC, *Damage.Spec.Data);
 	}
 }

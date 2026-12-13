@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Player/BIHitReaction.h"
 #include "BIBossAttackPattern.generated.h"
 
 class UAnimSequenceBase;
@@ -50,6 +51,9 @@ struct FBIBossPatternHit
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0"))
 	float Damage = 15.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit")
+	EBIHitReaction HitReaction = EBIHitReaction::None;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0"))
 	float DamagePerBeat = 0.f;

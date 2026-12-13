@@ -3,7 +3,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/GameInstance.h"
-#include "Game/BIArenaPreloadSubsystem.h"
+#include "Title/BIArenaPreloadSubsystem.h"
 #include "Title/BITitleWidget.h"
 
 ABITitleGameMode::ABITitleGameMode()

@@ -2,6 +2,9 @@
 
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Camera/CameraComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -21,6 +24,7 @@
 namespace
 {
 	DEFINE_LOG_CATEGORY_STATIC(LogBIPlayerDance, Log, All);
+	DEFINE_LOG_CATEGORY_STATIC(LogBIHitReaction, Log, All);
 }
 
 ABIPlayerCharacter::ABIPlayerCharacter()
@@ -310,3 +314,55 @@ void ABIPlayerCharacter::OnBlockReleased()
 	AbilitySystem->CancelAbilityHandle(BlockHandle);
 }
 #pragma endregion
+
+void ABIPlayerCharacter::PlayHitReaction(EBIHitReaction Reaction, TArray<int32>& UsedLightReactions)
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || AbilitySystem->HasMatchingGameplayTag(BITags::State_Blocking))
+	{
+		return;
+	}
+
+	UAnimMontage* Montage = nullptr;
+	if (Reaction == EBIHitReaction::Heavy)
+	{
+		Montage = HeavyHitMontage;
+	}
+	else if (Reaction == EBIHitReaction::Light || Reaction == EBIHitReaction::Medium)
+	{
+		const bool bLight = Reaction == EBIHitReaction::Light;
+		const auto& Pool = bLight ? LightHitMontages : MediumHitMontages;
+		TArray<int32, TInlineAllocator<4>> Candidates;
+		for (int32 Index = 0; Index < Pool.Num(); ++Index)
+		{
+			if (Pool[Index])
+			{
+				Candidates.Add(Index);
+			}
+		}
+		if (Candidates.IsEmpty())
+		{
+			return;
+		}
+		if (bLight)
+		{
+			if (UsedLightReactions.Num() >= Candidates.Num())
+			{
+				UsedLightReactions.Reset();
+			}
+			Candidates.RemoveAll([&UsedLightReactions](int32 Index) { return UsedLightReactions.Contains(Index); });
+		}
+		const int32 Pick = Candidates[FMath::RandHelper(Candidates.Num())];
+		Montage = Pool[Pick];
+		if (bLight)
+		{
+			UsedLightReactions.Add(Pick);
+		}
+	}
+
+	// 몽타주 에셋에 지정된 슬롯과 블렌드 설정을 사용한다.
+	if (Montage && Anim->Montage_Play(Montage, 1.f, EMontagePlayReturnType::MontageLength, 0.f, false) > 0.f)
+	{
+		UE_LOG(LogBIHitReaction, Verbose, TEXT("Hit reaction %s on %s"), *Montage->GetName(), *GetName());
+	}
+}

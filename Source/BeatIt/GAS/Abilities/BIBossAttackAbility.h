@@ -49,6 +49,8 @@ protected:
 	TObjectPtr<UBIBossAttackPattern> AttackPattern;
 
 private:
+	TArray<int32> UsedLightReactions;
+
 	void HandleAttackFinished(bool bWasCancelled);
 	void ScheduleNextAttackBeat();
 	void HandleAttackBeat(double CurrentBeat);

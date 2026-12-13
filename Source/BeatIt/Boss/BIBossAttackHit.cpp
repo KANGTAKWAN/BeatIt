@@ -52,7 +52,16 @@ BIBossAttackHit::FAppliedDamage BIBossAttackHit::Apply(const UGameplayAbility& A
 		const float HealthAfterHit = TargetASC->GetNumericAttribute(Health);
 		UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss attack hit %s: health %.1f -> %.1f"),
 			*Target.GetName(), HealthBeforeHit, HealthAfterHit);
-		if (HealthAfterHit > 0.f && HealthAfterHit < HealthBeforeHit)
+		if (HealthAfterHit >= HealthBeforeHit)
+		{
+			return {};
+		}
+
+		// 직접 타격만 공격과 콤보를 끊는다. 구르기의 후속 화상 피해는 제외한다.
+		const FGameplayTagContainer AttackTags(BITags::Ability_Attack);
+		TargetASC->CancelAbilities(&AttackTags);
+
+		if (HealthAfterHit > 0.f)
 		{
 			return {TargetASC, Spec};
 		}

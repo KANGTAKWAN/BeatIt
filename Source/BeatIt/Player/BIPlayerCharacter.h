@@ -5,10 +5,12 @@
 #include "ActiveGameplayEffectHandle.h"
 #include "GameplayAbilitySpecHandle.h"
 #include "Engine/TimerHandle.h"
+#include "Player/BIHitReaction.h"
 #include "BIPlayerCharacter.generated.h"
 
 class UCameraComponent;
 class UAnimSequence;
+class UAnimMontage;
 class UEnhancedInputComponent;
 class UGameplayAbility;
 class UGameplayEffect;
@@ -32,6 +34,19 @@ public:
 	ABIPlayerCharacter();
 	UAnimSequence* GetDanceAnimation() const { return DanceAnimation; }
 	float GetDanceHealFractionPerSecond() const { return DanceHealFractionPerSecond; }
+
+	void PlayHitReaction(EBIHitReaction Reaction, TArray<int32>& UsedLightReactions);
+
+protected:
+	/** 한 공격 패턴에서 중복 없이 선택한다. */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Hit Reaction")
+	TArray<TObjectPtr<UAnimMontage>> LightHitMontages;
+
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Hit Reaction")
+	TArray<TObjectPtr<UAnimMontage>> MediumHitMontages;
+
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Hit Reaction")
+	TObjectPtr<UAnimMontage> HeavyHitMontage;
 
 #pragma region Lifecycle
 	// 엔진이 정해진 순간에 부르는 콜백. 실제 일은 아래 영역의 함수에 맡긴다.

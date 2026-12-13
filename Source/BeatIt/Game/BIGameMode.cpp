@@ -5,7 +5,7 @@
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/GameInstance.h"
-#include "Game/BIArenaPreloadSubsystem.h"
+#include "Title/BIArenaPreloadSubsystem.h"
 #include "Rhythm/BIRhythmSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBIMatch, Log, All);
