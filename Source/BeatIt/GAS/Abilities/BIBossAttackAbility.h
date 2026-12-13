@@ -132,6 +132,8 @@ private:
 	void StopPassThrough(bool bRestoreFacing = true);
 	void SeparateFromTarget(ABIBossCharacter& Boss, const APawn& Target) const;
 
+	TSharedPtr<struct FBIRollFire> RollFire;
+
 	TWeakObjectPtr<UAnimMontage> ChargeMontage;
 	FVector PassThroughOrigin = FVector::ZeroVector;
 	FVector PassThroughDirection = FVector::ZeroVector;

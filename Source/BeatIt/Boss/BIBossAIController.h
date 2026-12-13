@@ -23,6 +23,7 @@ class BEATIT_API ABIBossAIController : public AAIController
 
 public:
 	ABIBossAIController();
+	void AppendPreparationAssets(TArray<FSoftObjectPath>& Assets) const;
 
 	/** 추격·공격 대상(플레이어 폰). BeginPlay에서 정해진다. 바라보는 대상(SetFocus)과 쫓는 대상이 이 하나로 같다. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "BI|AI")

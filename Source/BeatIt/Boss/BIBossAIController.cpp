@@ -63,6 +63,18 @@ void ABIBossAIController::OnUnPossess()
 }
 #pragma endregion
 
+void ABIBossAIController::AppendPreparationAssets(TArray<FSoftObjectPath>& Assets) const
+{
+	for (const auto& Animation : {PreparationIntro, PreparationIdle, PreparationFinsOpen,
+		PreparationFinsSpread, PreparationFinsClose, PreparationChaseTransition})
+	{
+		if (!Animation.IsNull())
+		{
+			Assets.Add(Animation.ToSoftObjectPath());
+		}
+	}
+}
+
 #pragma region AI
 void ABIBossAIController::StartPreparation()
 {

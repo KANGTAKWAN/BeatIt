@@ -2,6 +2,8 @@
 
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/GameInstance.h"
+#include "Game/BIArenaPreloadSubsystem.h"
 #include "Title/BITitleWidget.h"
 
 ABITitleGameMode::ABITitleGameMode()
@@ -39,5 +41,6 @@ void ABITitleGameMode::StartPlay()
 	if (Widget && Widget->AddToPlayerScreen())
 	{
 		Widget->FocusStartButton(*Controller);
+		GetGameInstance()->GetSubsystem<UBIArenaPreloadSubsystem>()->Preload();
 	}
 }

@@ -25,6 +25,7 @@ namespace
 
 ABIPlayerCharacter::ABIPlayerCharacter()
 {
+	FireScale = 0.52f;
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> DanceAsset(
 		TEXT("/Game/BeatIt/Jackson/AS_JacksonJustBeatIt.AS_JacksonJustBeatIt"));
 	DanceAnimation = DanceAsset.Object;

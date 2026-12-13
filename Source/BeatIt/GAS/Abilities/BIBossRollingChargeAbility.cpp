@@ -6,6 +6,7 @@
 #include "Boss/BIBossAttackPattern.h"
 #include "Boss/BIBossCharacter.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "GAS/BIAttributeSet.h"
 #include "GAS/BIGameplayTags.h"
@@ -110,6 +111,7 @@ void UBIBossRollingChargeAbility::StartPassThrough(ABIBossCharacter& Boss, APawn
 {
 	StopPassThrough(false);
 	ChargeMontage = &Montage;
+	RollFire = Boss.ShowRollFire();
 	PassThroughOrigin = Boss.GetActorLocation();
 	LastClearLocation = PassThroughOrigin;
 	PassThroughDirection = Boss.GetActorForwardVector().GetSafeNormal2D();
@@ -123,7 +125,7 @@ void UBIBossRollingChargeAbility::StartPassThrough(ABIBossCharacter& Boss, APawn
 	PassThroughEndTime = Hit.PassThroughEndTime > 0.f
 		? FMath::Clamp(Hit.PassThroughEndTime, FMath::Clamp(Hit.ContactTime, 0.f, MontageLength), MontageLength)
 		: MontageLength;
-	UE_LOG(LogBIRollingCharge, Verbose, TEXT("Boss pass-through started %.1f cm from target"), PassThroughDistanceToTarget);
+	UE_LOG(LogBIRollingCharge, Log, TEXT("Boss pass-through started %.1f cm from target"), PassThroughDistanceToTarget);
 
 	if (UPrimitiveComponent* BossRoot = Cast<UPrimitiveComponent>(Boss.GetRootComponent()))
 	{
@@ -175,7 +177,7 @@ void UBIBossRollingChargeAbility::UpdatePassThrough(double CurrentBeat)
 	if (Block.bBlockingHit || CurrentBeat >= PassThroughEndBeat)
 	{
 		const double Travel = FVector::DotProduct(Boss->GetActorLocation() - PassThroughOrigin, PassThroughDirection);
-		UE_LOG(LogBIRollingCharge, Verbose, TEXT("Boss pass-through ended %.1f cm past initial target position (blocked: %d)"),
+		UE_LOG(LogBIRollingCharge, Log, TEXT("Boss pass-through ended %.1f cm past initial target position (blocked: %d)"),
 			Travel - PassThroughDistanceToTarget, Block.bBlockingHit);
 		StopPassThrough();
 	}
@@ -201,6 +203,8 @@ void UBIBossRollingChargeAbility::PlayExit(double CurrentBeat, double SecondsPer
 
 void UBIBossRollingChargeAbility::StopPassThrough(bool bRestoreFacing)
 {
+	RollFire.Reset();
+
 	if (!IsPassThroughActive())
 	{
 		return;
@@ -292,6 +296,14 @@ void UBIBossRollingChargeAbility::OnDamageApplied(const FBIBossPatternHit& Hit, 
 		return;
 	}
 
+	// 지속 피해 예약이 불꽃을 소유한다. 마지막 틱 실행 또는 경기 종료로 예약이
+	// 모두 해제되면 보스의 구르기 종료 시점과 무관하게 불꽃도 사라진다.
+	TSharedPtr<FBIRollFire> Burn;
+	if (ABICharacterBase* Victim = Cast<ABICharacterBase>(TargetASC.GetAvatarActor()))
+	{
+		Burn = Victim->ShowRollFire();
+	}
+
 	FGameplayEffectSpec DamageSpec(HitSpec);
 	DamageSpec.AddDynamicAssetTag(BITags::Effect_Damage_Unblockable);
 	DamageSpec.SetSetByCallerMagnitude(BITags::Data_Damage, -Hit.DamagePerBeat);
@@ -301,8 +313,9 @@ void UBIBossRollingChargeAbility::OnDamageApplied(const FBIBossPatternHit& Hit, 
 	{
 		const int32 TickNumber = Tick + 1;
 		Rhythm->ScheduleAtBeat(HitBeat + TickNumber, FBIBeatCallback::CreateLambda(
-			[WeakSource, WeakTarget, DamageSpec, TickNumber](double CurrentBeat)
+			[WeakSource, WeakTarget, DamageSpec, TickNumber, Burn](double CurrentBeat)
 			{
+				(void)Burn; // 이 틱이 끝날 때까지 유지
 				UAbilitySystemComponent* Source = WeakSource.Get();
 				UAbilitySystemComponent* Target = WeakTarget.Get();
 				const FGameplayAttribute Health = UBIAttributeSet::GetHealthAttribute();

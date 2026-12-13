@@ -14,7 +14,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogBIBossPreparation, Log, All);
 
 namespace
 {
-	constexpr double IdleBreakStartBeat = 25.0;
+	constexpr double IdleBreakStartBeat = 26.0;
 	const FName PreparationSlot(TEXT("DefaultSlot"));
 	const FName PreparationFinsSlot(TEXT("PreparationFins"));
 	constexpr float IdleBlendTime = 0.15f;

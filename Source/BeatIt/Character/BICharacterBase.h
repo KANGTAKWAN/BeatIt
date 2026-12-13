@@ -9,6 +9,23 @@ class UAbilitySystemComponent;
 class UBIAttributeSet;
 class UGameplayEffect;
 struct FOnAttributeChangeData;
+struct FBIRollFire;
+
+USTRUCT(BlueprintType)
+struct FBIFireAttachment
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Fire")
+	FName Bone;
+
+	/** 본 또는 소켓 기준 로컬 위치(cm). */
+	UPROPERTY(EditAnywhere, Category = "Fire", meta = (Units = "cm"))
+	FVector Offset = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, Category = "Fire", meta = (ClampMin = "0"))
+	float Size = 0.82f;
+};
 
 /**
  * 플레이어·보스 공통: ASC + 체력, 초기화 GE, 체력 0이면 GameMode에 사망 보고.
@@ -20,6 +37,33 @@ class BEATIT_API ABICharacterBase : public ACharacter, public IAbilitySystemInte
 
 public:
 	ABICharacterBase();
+
+	TSharedPtr<FBIRollFire> ShowRollFire();
+
+protected:
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Roll Fire")
+	TObjectPtr<class UMaterialInterface> FireMaterial;
+
+	UPROPERTY(EditAnywhere, Category = "BI|Roll Fire", meta = (TitleProperty = "Bone"))
+	TArray<FBIFireAttachment> FireAttachments;
+
+	UPROPERTY(EditAnywhere, Category = "BI|Roll Fire", meta = (ClampMin = "0"))
+	float FireScale = 1.f;
+
+#if WITH_EDITORONLY_DATA
+	/** 에디터 뷰포트에서만 불꽃을 표시합니다. 게임 중에는 공격과 피격에 따라 표시됩니다. */
+	UPROPERTY(EditAnywhere, Category = "BI|Roll Fire")
+	bool bPreviewRollFire = false;
+#endif
+
+#if WITH_EDITOR
+	virtual void OnConstruction(const FTransform& Transform) override;
+#endif
+
+private:
+	void PrepareRollFire(bool bPreview = false);
+	TArray<TWeakObjectPtr<class UMaterialBillboardComponent>> Flames;
+	TWeakPtr<FBIRollFire> ActiveFire;
 
 #pragma region Lifecycle
 protected:

@@ -4,6 +4,8 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/GameInstance.h"
+#include "Game/BIArenaPreloadSubsystem.h"
 #include "Rhythm/BIRhythmSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBIMatch, Log, All);
@@ -23,6 +25,7 @@ void ABIGameMode::StartPlay()
 	if (ABIGameState* State = GetGameState<ABIGameState>(); State && !State->IsMatchOver())
 	{
 		GetWorld()->GetSubsystem<UBIRhythmSubsystem>()->StartBeatClock();
+		GetGameInstance()->GetSubsystem<UBIArenaPreloadSubsystem>()->Release();
 	}
 }
 

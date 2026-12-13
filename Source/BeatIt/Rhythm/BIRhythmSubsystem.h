@@ -20,6 +20,8 @@ class BEATIT_API UBIRhythmSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	FSoftObjectPath GetMusicPath() const { return BackgroundMusic.ToSoftObjectPath(); }
+
 	void StartBeatClock();
 	void StopBeatClock();
 

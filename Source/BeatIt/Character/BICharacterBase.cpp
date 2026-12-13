@@ -1,6 +1,11 @@
 #include "Character/BICharacterBase.h"
 
 #include "AbilitySystemComponent.h"
+#include "Components/MaterialBillboardComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Engine/World.h"
 #include "Game/BIGameMode.h"
 #include "GAS/BIAttributeSet.h"
 
@@ -10,6 +15,16 @@ ABICharacterBase::ABICharacterBase()
 {
 	AbilitySystem = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystem"));
 	Attributes = CreateDefaultSubobject<UBIAttributeSet>(TEXT("Attributes"));
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Fire(TEXT("/Game/BeatIt/FX/M_BIRollFire.M_BIRollFire"));
+	FireMaterial = Fire.Object;
+	for (FName Bone : { FName("spine_03"), FName("pelvis"), FName("upperarm_l"), FName("upperarm_r"),
+		FName("hand_l"), FName("hand_r"), FName("thigh_l"), FName("thigh_r") })
+	{
+		FBIFireAttachment& Point = FireAttachments.AddDefaulted_GetRef();
+		Point.Bone = Bone;
+		Point.Size = FireAttachments.Num() <= 2 ? 1.15f : 0.82f;
+	}
 }
 
 #pragma region Lifecycle
@@ -17,6 +32,7 @@ void ABICharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
 	BindHealthChanged();
+	PrepareRollFire();
 }
 
 void ABICharacterBase::PossessedBy(AController* NewController)
@@ -61,3 +77,111 @@ void ABICharacterBase::HandleHealthChanged(const FOnAttributeChangeData& Data)
 	}
 }
 #pragma endregion
+
+// 중첩된 피해 예약이 모두 끝나야 불을 끈다.
+struct FBIRollFire
+{
+	TArray<TWeakObjectPtr<UMaterialBillboardComponent>> Components;
+
+	~FBIRollFire()
+	{
+		for (const auto& Flame : Components)
+		{
+			if (Flame.IsValid())
+			{
+				Flame->SetHiddenInGame(true);
+			}
+		}
+	}
+};
+
+#if WITH_EDITOR
+void ABICharacterBase::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	if (!GetWorld() || GetWorld()->IsGameWorld())
+	{
+		return;
+	}
+
+	// 속성을 수정하거나 BP를 재구성할 때 이전 미리보기가 남지 않도록 한다.
+	for (const auto& Flame : Flames)
+	{
+		if (Flame.IsValid())
+		{
+			Flame->DestroyComponent();
+		}
+	}
+	Flames.Reset();
+	if (bPreviewRollFire)
+	{
+		PrepareRollFire(true);
+	}
+}
+#endif
+
+void ABICharacterBase::PrepareRollFire(bool bPreview)
+{
+	if (GetNetMode() == NM_DedicatedServer || !FireMaterial || !GetMesh() || FireScale <= 0.f)
+	{
+		return;
+	}
+	for (const FBIFireAttachment& Point : FireAttachments)
+	{
+		if (Point.Size <= 0.f)
+		{
+			continue;
+		}
+		if (!GetMesh()->DoesSocketExist(Point.Bone))
+		{
+			UE_LOG(LogBICharacter, Warning, TEXT("RollFire %s missing bone/socket %s"), *GetName(), *Point.Bone.ToString());
+			continue;
+		}
+		auto* Flame = NewObject<UMaterialBillboardComponent>(this, NAME_None, RF_Transient | RF_DuplicateTransient);
+#if WITH_EDITOR
+		if (bPreview)
+		{
+			Flame->bIsEditorOnly = true;
+			Flame->CreationMethod = EComponentCreationMethod::UserConstructionScript;
+		}
+#endif
+		Flame->SetupAttachment(GetMesh(), Point.Bone);
+		Flame->SetAbsolute(false, true, true);
+		Flame->SetRelativeLocation(Point.Offset);
+		Flame->SetHiddenInGame(!bPreview);
+		Flame->SetCanEverAffectNavigation(false);
+		auto* Material = UMaterialInstanceDynamic::Create(FireMaterial, Flame);
+		Material->SetScalarParameterValue(TEXT("Phase"), Flames.Num() * 3.71f);
+		const float Size = GetSimpleCollisionHalfHeight() * FireScale * Point.Size;
+		Flame->AddElement(Material, nullptr, false, Size * 0.65f, Size, nullptr);
+		Flame->RegisterComponent();
+		Flames.Add(Flame);
+	}
+	if (bPreview)
+	{
+		return;
+	}
+	UE_LOG(LogBICharacter, Log, TEXT("RollFire prepared %s: %d components, compiling=%d"),
+		*GetName(), Flames.Num(), FireMaterial->IsCompiling());
+}
+
+TSharedPtr<FBIRollFire> ABICharacterBase::ShowRollFire()
+{
+	if (auto Existing = ActiveFire.Pin())
+	{
+		return Existing;
+	}
+	auto Fire = MakeShared<FBIRollFire>();
+	for (const auto& Flame : Flames)
+	{
+		if (Flame.IsValid() && Flame->IsRegistered())
+		{
+			Flame->SetHiddenInGame(false);
+			Fire->Components.Add(Flame);
+		}
+	}
+	ActiveFire = Fire;
+	UE_LOG(LogBICharacter, Log, TEXT("RollFire started %s: %d components, material=%s, compiling=%d"),
+		*GetName(), Fire->Components.Num(), *GetNameSafe(FireMaterial.Get()), FireMaterial && FireMaterial->IsCompiling());
+	return Fire;
+}
