@@ -1,7 +1,6 @@
 #include "Rhythm/BIRhythmSubsystem.h"
 
 #include "Components/AudioComponent.h"
-#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Guid.h"
@@ -99,12 +98,6 @@ void UBIRhythmSubsystem::StopBeatClock()
 
 	if (bWasRunning)
 	{
-#if !UE_BUILD_SHIPPING
-		if (GEngine)
-		{
-			GEngine->RemoveOnScreenDebugMessage(GetUniqueID());
-		}
-#endif
 		OnBeatClockStopped.Broadcast();
 	}
 }
@@ -211,14 +204,6 @@ void UBIRhythmSubsystem::Tick(float DeltaTime)
 	if (BeatIndex > LastBroadcastBeat)
 	{
 		LastBroadcastBeat = BeatIndex;
-		UE_LOG(LogBIRhythm, Verbose, TEXT("Beat %lld"), BeatIndex);
-#if !UE_BUILD_SHIPPING
-		if (GEngine && GetWorld()->GetNetMode() != NM_DedicatedServer)
-		{
-			GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 1.f, FColor::Cyan,
-				FString::Printf(TEXT("Beat %lld  |  %.0f BPM"), BeatIndex, BeatsPerMinute));
-		}
-#endif
 		OnBeat.Broadcast(BeatIndex);
 	}
 

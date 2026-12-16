@@ -2,8 +2,7 @@
 
 #include "Character/BICharacterBase.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Animation/ActiveMontageInstanceScope.h"
-#include "Animation/AnimNotifyQueue.h"
+#include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 
@@ -14,27 +13,36 @@ void UBIAnimNotify_Sound::Notify(USkeletalMeshComponent* MeshComp, UAnimSequence
 {
 	Super::Notify(MeshComp, Animation, EventReference);
 	ABICharacterBase* Owner = MeshComp ? Cast<ABICharacterBase>(MeshComp->GetOwner()) : nullptr;
+	if (!Owner)
+	{
+#if WITH_EDITOR
+		// 애니메이션 에디터에서 타이밍을 귀로 맞출 수 있게 한다.
+		if (Sound && MeshComp && MeshComp->GetWorld() && MeshComp->GetWorld()->WorldType == EWorldType::EditorPreview)
+		{
+			UGameplayStatics::PlaySound2D(MeshComp, Sound);
+		}
+#endif
+		return;
+	}
 	// 리타기팅 메시에서 같은 노티파이가 전달돼도 원본 메시만 재생한다.
-	if (!Owner || Owner->GetMesh() != MeshComp || !Owner->SoundSlots || Owner->GetNetMode() == NM_DedicatedServer)
+	if (Owner->GetMesh() != MeshComp || Owner->GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
-	const auto* Context = EventReference.GetContextData<UE::Anim::FAnimNotifyMontageInstanceContext>();
-	if (!Owner->AcceptSoundNotify(Slot, Context ? Context->MontageInstanceID : INDEX_NONE))
+	if (!Owner->AcceptSoundNotify(Slot))
 	{
 		return;
 	}
 
-	USoundBase* Sound = Owner->SoundSlots->ResolveAnimationSound(Slot);
+	USoundBase* Played = Sound ? Sound.Get()
+		: Owner->SoundSlots ? Owner->SoundSlots->ResolveAnimationSound(Slot) : nullptr;
 	UE_LOG(LogBIAnimationSound, Verbose, TEXT("%s on %s: %s"), *GetNotifyName_Implementation(),
-		*Owner->GetName(), *GetNameSafe(Sound));
-	if (Sound)
-	{
-		UGameplayStatics::PlaySoundAtLocation(Owner, Sound, Owner->GetActorLocation());
-	}
+		*Owner->GetName(), *GetNameSafe(Played));
+	UGameplayStatics::PlaySoundAtLocation(Owner, Played, Owner->GetActorLocation());
 }
 
 FString UBIAnimNotify_Sound::GetNotifyName_Implementation() const
 {
-	return FString::Printf(TEXT("BI Sound: %s"), *StaticEnum<EBIAnimationSound>()->GetNameStringByValue(static_cast<int64>(Slot)));
+	return FString::Printf(TEXT("BI Sound: %s"), Sound ? *Sound->GetName()
+		: *StaticEnum<EBIAnimationSound>()->GetNameStringByValue(static_cast<int64>(Slot)));
 }

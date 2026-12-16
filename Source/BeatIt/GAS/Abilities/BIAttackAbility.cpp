@@ -6,9 +6,11 @@
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
-#include "DrawDebugHelpers.h"
+#include "Character/BICharacterBase.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GAS/BIGameplayTags.h"
 
 #pragma region GAS
@@ -24,6 +26,9 @@ UBIAttackAbility::UBIAttackAbility()
 	BlockAbilitiesWithTag.AddTag(BITags::Ability_Attack);
 	BlockAbilitiesWithTag.AddTag(BITags::Ability_Dodge);
 	BlockAbilitiesWithTag.AddTag(BITags::Ability_Block);
+
+	// 공격하는 동안에는 제자리에서 친다(이동 입력 무시).
+	ActivationOwnedTags.AddTag(BITags::State_Attacking);
 }
 
 void UBIAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -36,6 +41,13 @@ void UBIAttackAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, 
 	}
 	// 인스턴스를 재사용하므로 지난 실행의 예약을 지운다.
 	PendingSection = NAME_None;
+
+	// 달리던 관성을 없애 제자리에서 친다. 공중 공격은 낙하를 막지 않도록 땅 위에서만.
+	if (const ACharacter* Character = Cast<ACharacter>(ActorInfo->AvatarActor.Get());
+		Character && Character->GetCharacterMovement()->IsMovingOnGround())
+	{
+		Character->GetCharacterMovement()->StopMovementImmediately();
+	}
 
 	// AbilityTask = Ability 안에서 "무언가를 기다리는" 비동기 작업. Ability가 끝나면 함께 정리된다.
 	// 이벤트 대기는 몽타주보다 먼저 걸어 둬야 첫 프레임 노티파이도 놓치지 않는다.
@@ -69,9 +81,20 @@ void UBIAttackAbility::OnHitEvent(FGameplayEventData Payload)
 {
 	// 판정(누가 맞았나)과 피해(맞은 대상에게 무엇을 하나)를 나눈다.
 	const TArray<AActor*> Targets = FindHitTargets();
+	const ABICharacterBase* Attacker = Cast<ABICharacterBase>(GetAvatarActorFromActorInfo());
 	for (AActor* Target : Targets)
 	{
+		// 무적(보스 등장 연출 등)이면 맞은 것으로 치지 않는다: 피해도 적중음도 없다.
+		const UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
+		if (TargetASC && TargetASC->HasMatchingGameplayTag(BITags::State_Invulnerable))
+		{
+			continue;
+		}
 		ApplyDamage(Target);
+		if (Attacker)
+		{
+			Attacker->PlaySlotSound(&UBISoundSlots::Hit, Target->GetActorLocation());
+		}
 	}
 }
 
@@ -93,9 +116,6 @@ TArray<AActor*> UBIAttackAbility::FindHitTargets() const
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BIAttackHit), /*bTraceComplex=*/false, Avatar);
 	World->OverlapMultiByObjectType(Overlaps, Center, BoxRotation,
 		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeBox(HitBoxExtent), Params);
-
-	// 판정 범위 확인용(Shipping 빌드에서는 자동으로 빠진다).
-	DrawDebugBox(World, Center, HitBoxExtent, BoxRotation, Overlaps.IsEmpty() ? FColor::White : FColor::Red, false, 1.f);
 
 	// 오버랩 결과는 컴포넌트 단위라 캡슐·메시가 둘 다 걸리면 같은 액터가 두 번 나온다. 액터 단위로 한 번씩만 담는다.
 	for (const FOverlapResult& Overlap : Overlaps)

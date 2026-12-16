@@ -39,12 +39,13 @@ void ABIBossCharacter::InitAbilitySystem()
 
 FGameplayAbilitySpecHandle ABIBossCharacter::PrepareAttackAbility()
 {
-	if (AbilitySystem->FindAbilitySpecFromHandle(PreparedAttackHandle))
-	{
-		return PreparedAttackHandle;
-	}
-
-	PreparedAttackHandle = FGameplayAbilitySpecHandle();
+	const ABIBossAIController* AI = Cast<ABIBossAIController>(GetController());
+	const APawn* Target = AI ? AI->TargetPlayer.Get() : nullptr;
+	const double Distance = Target ? FVector::Dist2D(GetActorLocation(), Target->GetActorLocation()) : 0.0;
+	constexpr double MinRollDistance = 400.0;
+	constexpr double StationarySpeedCmPerSecond = 5.0;
+	const bool bCanRoll = Target && Distance >= MinRollDistance
+		&& Target->GetVelocity().SizeSquared2D() <= FMath::Square(StationarySpeedCmPerSecond);
 	TArray<FGameplayAbilitySpecHandle, TInlineAllocator<3>> Candidates;
 	for (const TSubclassOf<UBIBossAttackAbility>& AttackClass : AttackAbilityClasses)
 	{
@@ -52,10 +53,24 @@ FGameplayAbilitySpecHandle ABIBossCharacter::PrepareAttackAbility()
 		const UBIBossAttackAbility* Attack = Spec ? Cast<UBIBossAttackAbility>(Spec->GetPrimaryInstance()) : nullptr;
 		if (Attack && !Spec->IsActive() && Attack->HasValidAttackPattern())
 		{
+			if (Attack->IsA<UBIBossRollingChargeAbility>())
+			{
+				if (bCanRoll && Attack->IsInExtendedAttackRange(Distance))
+				{
+					PreparedAttackHandle = Spec->Handle;
+					return PreparedAttackHandle;
+				}
+				continue;
+			}
 			Candidates.AddUnique(Spec->Handle);
 		}
 	}
 
+	if (Candidates.Contains(PreparedAttackHandle))
+	{
+		return PreparedAttackHandle;
+	}
+	PreparedAttackHandle = FGameplayAbilitySpecHandle();
 	if (!Candidates.IsEmpty())
 	{
 		PreparedAttackHandle = Candidates[FMath::RandHelper(Candidates.Num())];
@@ -65,7 +80,13 @@ FGameplayAbilitySpecHandle ABIBossCharacter::PrepareAttackAbility()
 
 FGameplayAbilitySpecHandle ABIBossCharacter::TryActivatePreparedAttack()
 {
+	const FGameplayAbilitySpecHandle CheckedHandle = PreparedAttackHandle;
 	const FGameplayAbilitySpecHandle Handle = PrepareAttackAbility();
+	// If the target started moving, let chase check the replacement attack's range first.
+	if (CheckedHandle.IsValid() && CheckedHandle != Handle)
+	{
+		return FGameplayAbilitySpecHandle();
+	}
 	PreparedAttackHandle = FGameplayAbilitySpecHandle();
 	return Handle.IsValid() && AbilitySystem->TryActivateAbility(Handle) ? Handle : FGameplayAbilitySpecHandle();
 }
@@ -99,7 +120,7 @@ void ABIBossCharacter::ConfigureMovement()
 void ABIBossCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	// 보스가 플레이어를 통과해도 카메라 스프링 암이 접히지 않게 한다.
+	// 보스가 가까이 있어도 카메라 스프링 암이 접히지 않게 한다.
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	ConnectHealthToHUD();

@@ -51,6 +51,7 @@ protected:
 #pragma region Lifecycle
 	// 엔진이 정해진 순간에 부르는 콜백. 실제 일은 아래 영역의 함수에 맡긴다.
 protected:
+	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void NotifyControllerChanged() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -144,6 +145,12 @@ private:
 	void PlayDanceFromKey3();
 	void PlayDanceFromKey4();
 	void QueueDance(float StartTime);
+	/** 추던 춤과 다음 박에 예약된 춤을 모두 취소한다. 이동하거나 다른 동작 키를 누르면 부른다. */
+	void StopDance();
+
+	/** GameState의 OnMatchEnded에 연결. 이기면 하던 동작을 끊고 춤 1(처음부터)을 계속 반복한다. */
+	UFUNCTION()
+	void HandleMatchEnded(bool bPlayerWon);
 	void ActivateDanceAbility(double CurrentBeat, float StartTime);
 
 #pragma region GAS

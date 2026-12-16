@@ -15,6 +15,9 @@ namespace BITags
 	/** 막기 Ability 태그. 공격·회피 중에는 막히고, 회피가 시작되면 취소된다. */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Block);
 
+	/** 공격 중. 붙어 있는 동안 이동 입력을 무시한다(ABIPlayerCharacter::Move). */
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Attacking);
+
 	/** 막기 자세 중. 붙어 있는 동안 정면 피해를 줄이고 스태미나를 쓴다(UBIAttributeSet::PreGameplayEffectExecute → UBIBlockAbility::TryBlock). */
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Blocking);
 

@@ -2,7 +2,10 @@
 
 #include "AbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
+#include "Character/BICharacterBase.h"
+#include "Components/AudioComponent.h"
 #include "GAS/BIGameplayTags.h"
+#include "Kismet/GameplayStatics.h"
 
 #pragma region GAS
 UBIBlockAbility::UBIBlockAbility()
@@ -37,6 +40,24 @@ void UBIBlockAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, c
 			this, NAME_None, BlockMontage, /*Rate=*/1.f, /*StartSection=*/NAME_None, /*bStopWhenAbilityEnds=*/true);
 		PlayMontage->ReadyForActivation();
 	}
+
+	// 몽타주 반복마다 다시 울리지 않도록 노티파이가 아닌 여기서 한 번만 재생한다.
+	const ABICharacterBase* Blocker = Cast<ABICharacterBase>(ActorInfo->AvatarActor.Get());
+	if (Blocker && Blocker->SoundSlots)
+	{
+		StartSound = UGameplayStatics::SpawnSoundAttached(Blocker->SoundSlots->BlockStart, Blocker->GetRootComponent());
+	}
+}
+
+void UBIBlockAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (StartSound)
+	{
+		StartSound->FadeOut(0.15f, 0.f);
+		StartSound = nullptr;
+	}
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
 bool UBIBlockAbility::TryBlock(const AActor* Attacker, float& InOutDamage)
@@ -64,6 +85,10 @@ bool UBIBlockAbility::TryBlock(const AActor* Attacker, float& InOutDamage)
 	}
 
 	InOutDamage *= 1.f - DamageReduction;
+	if (const ABICharacterBase* Blocker = Cast<ABICharacterBase>(GetAvatarActorFromActorInfo()))
+	{
+		Blocker->PlaySlotSound(&UBISoundSlots::BlockSuccess, Blocker->GetActorLocation());
+	}
 	return true;
 }
 

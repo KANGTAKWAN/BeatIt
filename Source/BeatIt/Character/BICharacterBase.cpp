@@ -1,11 +1,15 @@
 #include "Character/BICharacterBase.h"
 
 #include "AbilitySystemComponent.h"
-#include "Audio/BISoundSlots.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "Components/MaterialBillboardComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Particles/ParticleSystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/World.h"
 #include "Game/BIGameMode.h"
@@ -18,8 +22,8 @@ ABICharacterBase::ABICharacterBase()
 	AbilitySystem = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystem"));
 	Attributes = CreateDefaultSubobject<UBIAttributeSet>(TEXT("Attributes"));
 
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Fire(TEXT("/Game/BeatIt/FX/M_BIRollFire.M_BIRollFire"));
-	FireMaterial = Fire.Object;
+	static ConstructorHelpers::FObjectFinder<UParticleSystem> Fire(TEXT("/Game/BeatIt/FX/P_Fire.P_Fire"));
+	FireSystem = Fire.Object;
 	for (FName Bone : { FName("spine_03"), FName("pelvis"), FName("upperarm_l"), FName("upperarm_r"),
 		FName("hand_l"), FName("hand_r"), FName("thigh_l"), FName("thigh_r") })
 	{
@@ -67,23 +71,50 @@ void ABICharacterBase::BindHealthChanged()
 
 void ABICharacterBase::HandleHealthChanged(const FOnAttributeChangeData& Data)
 {
-	if (Data.NewValue > 0.f)
+	if (Data.NewValue > 0.f || bDead)
 	{
 		return;
 	}
-	// 이미 경기가 끝났으면 GameMode가 무시하므로 중복 호출을 따로 막지 않는다.
-	// 플레이어가 죽으면 패배, 그 외(허수아비)가 죽으면 승리 — 판정은 GameMode::ReportDeath.
+	bDead = true;
+	// 경기 종료를 먼저 알려 AI·공격이 정리된 뒤에 사망 애니메이션을 건다(정리 과정이 몽타주를 멈추지 않게).
 	if (ABIGameMode* GameMode = GetWorld()->GetAuthGameMode<ABIGameMode>())
 	{
 		GameMode->ReportDeath(this);
 	}
+	Die();
+}
+#pragma endregion
+
+#pragma region Death
+void ABICharacterBase::Die()
+{
+	AbilitySystem->CancelAllAbilities();
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	// 쓰러진 몸에 상대가 막히지 않게 한다(바닥과의 충돌은 유지).
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (!DeathAnimation || !AnimInstance)
+	{
+		return;
+	}
+	UAnimMontage* Montage = UAnimMontage::CreateSlotAnimationAsDynamicMontage(DeathAnimation, TEXT("DefaultSlot"), 0.1f, 0.f);
+	if (!Montage)
+	{
+		return;
+	}
+	// 재생 전에 꺼야 적용된다. 끝나도 기본 자세로 돌아가지 않고 마지막 프레임(쓰러진 자세)에 머문다.
+	Montage->bEnableAutoBlendOut = false;
+	AnimInstance->StopAllMontages(0.1f);
+	AnimInstance->Montage_Play(Montage);
 }
 #pragma endregion
 
 // 중첩된 피해 예약이 모두 끝나야 불을 끈다.
 struct FBIRollFire
 {
-	TArray<TWeakObjectPtr<UMaterialBillboardComponent>> Components;
+	TArray<TWeakObjectPtr<UParticleSystemComponent>> Components;
 
 	~FBIRollFire()
 	{
@@ -91,6 +122,7 @@ struct FBIRollFire
 		{
 			if (Flame.IsValid())
 			{
+				Flame->DeactivateSystem();
 				Flame->SetHiddenInGame(true);
 			}
 		}
@@ -124,7 +156,7 @@ void ABICharacterBase::OnConstruction(const FTransform& Transform)
 
 void ABICharacterBase::PrepareRollFire(bool bPreview)
 {
-	if (GetNetMode() == NM_DedicatedServer || !FireMaterial || !GetMesh() || FireScale <= 0.f)
+	if (GetNetMode() == NM_DedicatedServer || !FireSystem || !GetMesh() || FireScale <= 0.f)
 	{
 		return;
 	}
@@ -139,7 +171,7 @@ void ABICharacterBase::PrepareRollFire(bool bPreview)
 			UE_LOG(LogBICharacter, Warning, TEXT("RollFire %s missing bone/socket %s"), *GetName(), *Point.Bone.ToString());
 			continue;
 		}
-		auto* Flame = NewObject<UMaterialBillboardComponent>(this, NAME_None, RF_Transient | RF_DuplicateTransient);
+		auto* Flame = NewObject<UParticleSystemComponent>(this, NAME_None, RF_Transient | RF_DuplicateTransient);
 #if WITH_EDITOR
 		if (bPreview)
 		{
@@ -152,10 +184,9 @@ void ABICharacterBase::PrepareRollFire(bool bPreview)
 		Flame->SetRelativeLocation(Point.Offset);
 		Flame->SetHiddenInGame(!bPreview);
 		Flame->SetCanEverAffectNavigation(false);
-		auto* Material = UMaterialInstanceDynamic::Create(FireMaterial, Flame);
-		Material->SetScalarParameterValue(TEXT("Phase"), Flames.Num() * 3.71f);
-		const float Size = GetSimpleCollisionHalfHeight() * FireScale * Point.Size;
-		Flame->AddElement(Material, nullptr, false, Size * 0.65f, Size, nullptr);
+		Flame->SetAutoActivate(bPreview);
+		Flame->SetTemplate(FireSystem);
+		Flame->SetRelativeScale3D(FVector(GetSimpleCollisionHalfHeight() * FireScale * Point.Size / 200.f));
 		Flame->RegisterComponent();
 		Flames.Add(Flame);
 	}
@@ -163,8 +194,8 @@ void ABICharacterBase::PrepareRollFire(bool bPreview)
 	{
 		return;
 	}
-	UE_LOG(LogBICharacter, Log, TEXT("RollFire prepared %s: %d components, compiling=%d"),
-		*GetName(), Flames.Num(), FireMaterial->IsCompiling());
+	UE_LOG(LogBICharacter, Log, TEXT("RollFire prepared %s: %d components"),
+		*GetName(), Flames.Num());
 }
 
 TSharedPtr<FBIRollFire> ABICharacterBase::ShowRollFire()
@@ -179,27 +210,19 @@ TSharedPtr<FBIRollFire> ABICharacterBase::ShowRollFire()
 		if (Flame.IsValid() && Flame->IsRegistered())
 		{
 			Flame->SetHiddenInGame(false);
+			Flame->ActivateSystem(true);
 			Fire->Components.Add(Flame);
 		}
 	}
 	ActiveFire = Fire;
-	UE_LOG(LogBICharacter, Log, TEXT("RollFire started %s: %d components, material=%s, compiling=%d"),
-		*GetName(), Fire->Components.Num(), *GetNameSafe(FireMaterial.Get()), FireMaterial && FireMaterial->IsCompiling());
+	UE_LOG(LogBICharacter, Log, TEXT("RollFire started %s: %d components, system=%s"),
+		*GetName(), Fire->Components.Num(), *GetNameSafe(FireSystem.Get()));
 	return Fire;
 }
 
-bool ABICharacterBase::AcceptSoundNotify(EBIAnimationSound Slot, int32 MontageInstanceID)
+bool ABICharacterBase::AcceptSoundNotify(EBIAnimationSound Slot)
 {
-	if (Slot == EBIAnimationSound::FinsOpen && MontageInstanceID != INDEX_NONE)
-	{
-		// 지느러미를 펼친 채 유지하는 루프에서 첫 회만 재생한다.
-		if (LastFinsSoundMontage == MontageInstanceID)
-		{
-			return false;
-		}
-		LastFinsSoundMontage = MontageInstanceID;
-	}
-	if (Slot == EBIAnimationSound::Footsteps)
+	if (Slot == EBIAnimationSound::Footsteps || Slot == EBIAnimationSound::BossFootsteps)
 	{
 		const double Now = GetWorld()->GetTimeSeconds();
 		if (!GetCharacterMovement()->IsMovingOnGround() || GetVelocity().IsNearlyZero() || Now - LastFootstepTime < 0.1)
@@ -209,4 +232,12 @@ bool ABICharacterBase::AcceptSoundNotify(EBIAnimationSound Slot, int32 MontageIn
 		LastFootstepTime = Now;
 	}
 	return true;
+}
+
+void ABICharacterBase::PlaySlotSound(TObjectPtr<USoundBase> UBISoundSlots::* Slot, const FVector& Location) const
+{
+	if (SoundSlots && GetNetMode() != NM_DedicatedServer)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SoundSlots->*Slot, Location);
+	}
 }

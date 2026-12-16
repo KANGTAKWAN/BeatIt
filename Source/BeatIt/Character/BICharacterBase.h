@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
+#include "Audio/BISoundSlots.h"
 #include "BICharacterBase.generated.h"
 
 class UAbilitySystemComponent;
@@ -10,8 +11,6 @@ class UBIAttributeSet;
 class UGameplayEffect;
 struct FOnAttributeChangeData;
 struct FBIRollFire;
-class UBISoundSlots;
-enum class EBIAnimationSound : uint8;
 
 USTRUCT(BlueprintType)
 struct FBIFireAttachment
@@ -43,13 +42,16 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "BI|Audio")
 	TObjectPtr<UBISoundSlots> SoundSlots;
 
-	bool AcceptSoundNotify(EBIAnimationSound Slot, int32 MontageInstanceID);
+	bool AcceptSoundNotify(EBIAnimationSound Slot);
+
+	/** 판정 결과에 따라 나는 효과음을 Location에서 한 번 재생한다. 슬롯이 비어 있으면 무시한다. */
+	void PlaySlotSound(TObjectPtr<USoundBase> UBISoundSlots::* Slot, const FVector& Location) const;
 
 	TSharedPtr<FBIRollFire> ShowRollFire();
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "BI|Roll Fire")
-	TObjectPtr<class UMaterialInterface> FireMaterial;
+	TObjectPtr<class UParticleSystem> FireSystem;
 
 	UPROPERTY(EditAnywhere, Category = "BI|Roll Fire", meta = (TitleProperty = "Bone"))
 	TArray<FBIFireAttachment> FireAttachments;
@@ -68,12 +70,11 @@ protected:
 #endif
 
 private:
-	// 애님 노티파이는 여러 캐릭터가 공유하므로 중복 방지 기록은 캐릭터마다 보관한다.
-	int32 LastFinsSoundMontage = INDEX_NONE;
+	// 애님 노티파이는 여러 캐릭터가 공유하므로 발소리 간격 기록은 캐릭터마다 보관한다.
 	double LastFootstepTime = -1.0;
 
 	void PrepareRollFire(bool bPreview = false);
-	TArray<TWeakObjectPtr<class UMaterialBillboardComponent>> Flames;
+	TArray<TWeakObjectPtr<class UParticleSystemComponent>> Flames;
 	TWeakPtr<FBIRollFire> ActiveFire;
 
 #pragma region Lifecycle
@@ -106,7 +107,20 @@ private:
 	/** Health 변화 알림을 구독한다. */
 	void BindHealthChanged();
 
-	/** Health가 바뀔 때마다 ASC가 호출. 0이 되면 GameMode에 사망을 알린다. */
+	/** Health가 바뀔 때마다 ASC가 호출. 0이 되면 GameMode에 사망을 알리고 Die를 부른다. */
 	void HandleHealthChanged(const FOnAttributeChangeData& Data);
+#pragma endregion
+
+#pragma region Death
+protected:
+	/** 체력이 0이 되면 한 번 재생하고 마지막 자세로 멈춰 있는다(BP_BIBoss: Death_A). 비우면 재생하지 않는다. */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Death")
+	TObjectPtr<UAnimSequenceBase> DeathAnimation;
+
+private:
+	/** 실행 중인 Ability를 끊고, 움직임과 충돌을 멈추고, 사망 애니메이션을 재생한다. */
+	void Die();
+
+	bool bDead = false;
 #pragma endregion
 };

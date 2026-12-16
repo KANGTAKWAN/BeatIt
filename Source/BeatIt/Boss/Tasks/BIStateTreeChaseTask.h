@@ -16,7 +16,7 @@ struct FBIStateTreeChaseTaskInstanceData
 	UPROPERTY(EditAnywhere, Category = "Context")
 	TObjectPtr<AAIController> AIController = nullptr;
 
-	/** 멈춘 뒤 대상이 이만큼 더 멀어져야 다시 쫓는다(멈춤/출발 반복 방지, cm). */
+	/** 멈춘 뒤 대상이 이만큼 더 멀어져야 다시 쫓는다(멈춤/출발 반복 방지, cm). 공격할 차례에는 쓰지 않는다. */
 	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "0"))
 	float ResumeSlack = 50.f;
 

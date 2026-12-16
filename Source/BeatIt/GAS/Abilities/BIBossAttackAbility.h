@@ -35,8 +35,8 @@ protected:
 		const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
 	virtual void OnWindupStarted(ABIBossCharacter& Boss, APawn& Target, const FBIBossPatternHit& Hit,
 		UAnimMontage& Montage, double CurrentBeat, double HitBeat) {}
-	virtual bool HandleSpecialImpact(double CurrentBeat, double SecondsPerBeat) { return false; }
-	virtual float GetFollowupPlayRate(float CurrentPosition, float ContactTime, double SecondsUntilHit) const { return 1.f; }
+	virtual bool ResolveMovementContact() { return false; }
+	virtual float GetFollowupPlayRate(float CurrentPosition, const FBIBossPatternHit& Hit, double SecondsUntilHit) const { return 1.f; }
 	virtual void OnDamageApplied(const FBIBossPatternHit& Hit, double HitBeat, UAbilitySystemComponent& TargetASC,
 		const FGameplayEffectSpec& HitSpec) const {}
 	virtual void CleanupSpecialAttack() {}
@@ -97,7 +97,7 @@ public:
 protected:
 	virtual void OnWindupStarted(ABIBossCharacter& Boss, APawn& Target, const FBIBossPatternHit& Hit,
 		UAnimMontage& Montage, double CurrentBeat, double HitBeat) override;
-	virtual float GetFollowupPlayRate(float CurrentPosition, float ContactTime, double SecondsUntilHit) const override;
+	virtual float GetFollowupPlayRate(float CurrentPosition, const FBIBossPatternHit& Hit, double SecondsUntilHit) const override;
 	virtual void CleanupSpecialAttack() override;
 
 private:
@@ -118,37 +118,25 @@ public:
 protected:
 	virtual void OnWindupStarted(ABIBossCharacter& Boss, APawn& Target, const FBIBossPatternHit& Hit,
 		UAnimMontage& Montage, double CurrentBeat, double HitBeat) override;
-	virtual bool HandleSpecialImpact(double CurrentBeat, double SecondsPerBeat) override;
+	virtual bool ResolveMovementContact() override;
 	virtual void OnDamageApplied(const FBIBossPatternHit& Hit, double HitBeat, UAbilitySystemComponent& TargetASC,
 		const FGameplayEffectSpec& HitSpec) const override;
 	virtual void CleanupSpecialAttack() override;
 
 private:
-	bool IsPassThroughActive() const { return PassThroughDistancePastTarget > 0.f; }
 	void HandleBeatUpdated(double CurrentBeat);
-	void StartPassThrough(ABIBossCharacter& Boss, APawn& Target, const FBIBossPatternHit& Hit,
-		UAnimMontage& Montage, double StartBeat, double HitBeat);
-	void UpdatePassThrough(double CurrentBeat);
-	void PlayExit(double CurrentBeat, double SecondsPerBeat);
-
-	void StopPassThrough(bool bRestoreFacing = true);
-	void SeparateFromTarget(ABIBossCharacter& Boss, const APawn& Target) const;
+	void UpdateCharge(double CurrentBeat);
 
 	TSharedPtr<struct FBIRollFire> RollFire;
 
-	TWeakObjectPtr<UAnimMontage> ChargeMontage;
-	FVector PassThroughOrigin = FVector::ZeroVector;
-	FVector PassThroughDirection = FVector::ZeroVector;
-	FVector LastClearLocation = FVector::ZeroVector;
+	FVector ChargeOrigin = FVector::ZeroVector;
+	FVector ChargeDirection = FVector::ZeroVector;
 	FDelegateHandle BeatUpdateHandle;
 	double VisualBeat = -1.0;
 	double LastVisualUpdateTime = 0.0;
-	double PassThroughStartBeat = 0.0;
-	double PassThroughHitBeat = 0.0;
-	double PassThroughEndBeat = 0.0;
-	float PassThroughDistanceToTarget = 0.f;
-	float PassThroughDistancePastTarget = 0.f;
-	float PassThroughEndTime = 0.f;
-	bool bIgnoreTargetDuringPassThrough = false;
-	bool bIgnoreBossDuringPassThrough = false;
+	double ChargeStartBeat = 0.0;
+	double ChargeHitBeat = 0.0;
+	double ChargeDistance = 0.0;
+	bool bCharging = false;
+	bool bContactedTarget = false;
 };

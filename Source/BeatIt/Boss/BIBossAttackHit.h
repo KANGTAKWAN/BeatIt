@@ -18,5 +18,5 @@ namespace BIBossAttackHit
 	};
 
 	FAppliedDamage Apply(const UGameplayAbility& Ability, const ABIBossCharacter& Boss, APawn& Target,
-		const FBIBossPatternHit& Hit, TSubclassOf<UGameplayEffect> DamageEffect);
+		const FBIBossPatternHit& Hit, TSubclassOf<UGameplayEffect> DamageEffect, bool bMovementContact);
 }

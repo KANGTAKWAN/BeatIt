@@ -2,7 +2,7 @@
 
 #include "Animation/AnimMontage.h"
 
-class UAnimSequenceBase;
+struct FBIBossPatternHit;
 
 namespace BIBossAttackMontage
 {
@@ -14,6 +14,6 @@ namespace BIBossAttackMontage
 		float StartTime = 0.f;
 	};
 
-	FPlaybackSettings CalculatePlaybackSettings(const UAnimSequenceBase& Sequence, const UAnimMontage* PreviousMontage,
-		float ContactTime, double SecondsUntilHit);
+	FPlaybackSettings CalculatePlaybackSettings(const FBIBossPatternHit& Hit, const UAnimMontage* PreviousMontage,
+		double SecondsUntilHit);
 }

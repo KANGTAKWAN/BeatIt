@@ -5,6 +5,7 @@
 #include "BIBlockAbility.generated.h"
 
 class UAnimMontage;
+class UAudioComponent;
 class UGameplayEffect;
 
 /**
@@ -28,6 +29,8 @@ public:
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 		const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
 
 	/**
 	 * 들어오는 피해를 막아 본다. 막았으면 InOutDamage(양수)를 줄이고 스태미나를 쓴 뒤 true.
@@ -56,6 +59,13 @@ protected:
 private:
 	/** Attacker가 캐릭터 정면 BlockAngle 안에 있는가(높이는 무시). */
 	bool IsInFront(const AActor* Attacker) const;
+#pragma endregion
+
+#pragma region Audio
+private:
+	/** 막기 시작음(UBISoundSlots::BlockStart). 막기가 끝나면 페이드아웃한다. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> StartSound;
 #pragma endregion
 
 #pragma region Animation

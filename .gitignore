@@ -5,6 +5,8 @@ Saved/
 DerivedDataCache/
 Plugins/**/Binaries/
 Plugins/**/Intermediate/
+# 쿠킹할 때 생성되는 파일 로드 순서 기록
+Build/**/FileOpenOrder/
 
 # IDE / 생성된 솔루션 (GenerateProjectFiles로 다시 생성)
 .vs/
@@ -19,3 +21,6 @@ Plugins/**/Intermediate/
 # clangd: 컴파일 DB·인덱스 캐시 (PC마다 경로가 달라 UBT로 다시 생성)
 compile_commands.json
 .cache/
+
+# Claude Code: 개인 로컬 설정 (권한 등, PC마다 다름)
+.claude/settings.local.json

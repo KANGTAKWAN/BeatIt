@@ -6,13 +6,13 @@
 #include "BIBossAIController.generated.h"
 
 class UStateTreeAIComponent;
-class UBIStateTreeReadyTask;
 class UAnimSequenceBase;
 
 /**
  * 보스 AI의 "몸체": 빙의, 플레이어 바라보기, 경기 종료 시 정지. 무엇을 할지(추격·공격)는 StateTree가 정한다.
- * - 준비 태스크가 끝나면 StateTreeComponent의 StateTree(ST_BIBoss)를 시작한다.
- * - TargetPlayer: 추격 대상. 추격 태스크(FBIStateTreeChaseTask)가 컨트롤러에서 직접 읽는다.
+ * - 경기가 시작되면(타이틀의 시작 버튼) StateTreeComponent의 StateTree(ST_BIBoss)를 시작한다.
+ *   StateTree는 준비(등장 연출, FBIStateTreeReadyTask) → 추격 ↔ 공격 순서로 진행한다.
+ * - TargetPlayer: 추격 대상. 준비가 끝날 때 정하고(AcquireTarget), 추격 태스크(FBIStateTreeChaseTask)가 직접 읽는다.
  * - 플레이어를 늘 바라본다(SetFocus). 보스는 컨트롤러 회전을 따라 몸을 돌린다(ABIBossCharacter).
  * StateTree 에셋은 BP 하위 클래스(BP_BIBossAIController)의 StateTreeComponent에서 지정한다.
  */
@@ -23,17 +23,18 @@ class BEATIT_API ABIBossAIController : public AAIController
 
 public:
 	ABIBossAIController();
-	void AppendPreparationAssets(TArray<FSoftObjectPath>& Assets) const;
 
-	/** 추격·공격 대상(플레이어 폰). BeginPlay에서 정해진다. 바라보는 대상(SetFocus)과 쫓는 대상이 이 하나로 같다. */
+	/** 플레이어를 추격·공격 대상으로 정하고 바라본다. 준비 태스크가 끝날 때 호출한다. */
+	void AcquireTarget();
+
+	/** 추격·공격 대상(플레이어 폰). 준비가 끝날 때 정해진다. 바라보는 대상(SetFocus)과 쫓는 대상이 이 하나로 같다. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "BI|AI")
 	TObjectPtr<APawn> TargetPlayer;
 
 #pragma region Lifecycle
 protected:
-	/** 플레이어를 찾아 바라본 뒤 StateTree를 시작한다(컴포넌트 BeginPlay가 Super 안에서 돈다). */
+	/** 경기 시작·종료 신호를 구독한다. StateTree는 경기가 시작될 때 시작한다. */
 	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
 #pragma endregion
@@ -45,9 +46,12 @@ protected:
 	TObjectPtr<UStateTreeAIComponent> StateTreeComponent;
 
 private:
-	void StartPreparation();
-	void StopPreparation();
-	void HandlePreparationFinished();
+	// 준비 태스크가 아래 애니메이션 설정을 읽는다.
+	friend struct FBIStateTreeReadyTask;
+
+	/** 경기가 시작됐으면 StateTree를 시작한다. GameState의 OnMatchStarted에도 연결된다. */
+	UFUNCTION()
+	void StartBehavior();
 
 	UPROPERTY(EditDefaultsOnly, Category = "BI|AI|Preparation")
 	TSoftObjectPtr<UAnimSequenceBase> PreparationIntro;
@@ -75,9 +79,6 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "BI|AI|Preparation")
 	TSoftObjectPtr<UAnimSequenceBase> PreparationChaseTransition;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UBIStateTreeReadyTask> PreparationTask;
 
 	/** 경기가 끝나면 StateTree·이동·바라보기를 모두 멈춘다. */
 	UFUNCTION()

@@ -4,7 +4,7 @@
 #include "Editor.h"
 #endif
 
-#include "Title/BITitleGameMode.h"
+#include "Game/BIGameMode.h"
 #include "GameFramework/PlayerController.h"
 #include "Components/Button.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -26,7 +26,7 @@ void UBITitleWidget::FocusStartButton(APlayerController& Controller)
 
 void UBITitleWidget::StartGame()
 {
-	if (ABITitleGameMode* GameMode = GetWorld()->GetAuthGameMode<ABITitleGameMode>())
+	if (ABIGameMode* GameMode = GetWorld()->GetAuthGameMode<ABIGameMode>())
 	{
 		GameMode->StartMatch();
 	}

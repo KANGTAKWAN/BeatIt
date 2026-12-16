@@ -1,7 +1,6 @@
 #include "Boss/BIBossAIController.h"
 
 #include "Animation/AnimSequenceBase.h"
-#include "Boss/Tasks/BIStateTreeReadyTask.h"
 #include "Components/StateTreeAIComponent.h"
 #include "Engine/World.h"
 #include "Game/BIGameState.h"
@@ -33,17 +32,11 @@ void ABIBossAIController::BeginPlay()
 	StateTreeComponent->SetStartLogicAutomatically(false);
 	if (ABIGameState* GameState = GetWorld()->GetGameState<ABIGameState>())
 	{
+		GameState->OnMatchStarted.AddDynamic(this, &ABIBossAIController::StartBehavior);
 		GameState->OnMatchEnded.AddDynamic(this, &ABIBossAIController::HandleMatchEnded);
 	}
 
 	Super::BeginPlay();
-	StartPreparation();
-}
-
-void ABIBossAIController::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	StopPreparation();
-	Super::EndPlay(EndPlayReason);
 }
 
 void ABIBossAIController::OnPossess(APawn* InPawn)
@@ -51,80 +44,46 @@ void ABIBossAIController::OnPossess(APawn* InPawn)
 	Super::OnPossess(InPawn);
 	if (HasActorBegunPlay())
 	{
-		StartPreparation();
+		StartBehavior();
 	}
 }
 
 void ABIBossAIController::OnUnPossess()
 {
-	StopPreparation();
 	StateTreeComponent->StopLogic(TEXT("Boss unpossessed"));
 	Super::OnUnPossess();
 }
 #pragma endregion
 
-void ABIBossAIController::AppendPreparationAssets(TArray<FSoftObjectPath>& Assets) const
-{
-	for (const auto& Animation : {PreparationIntro, PreparationIdle, PreparationFinsOpen,
-		PreparationFinsSpread, PreparationFinsClose, PreparationChaseTransition})
-	{
-		if (!Animation.IsNull())
-		{
-			Assets.Add(Animation.ToSoftObjectPath());
-		}
-	}
-}
-
 #pragma region AI
-void ABIBossAIController::StartPreparation()
+void ABIBossAIController::StartBehavior()
 {
 	const ABIGameState* GameState = GetWorld()->GetGameState<ABIGameState>();
-	if (!GetPawn() || !GetGameplayTasksComponent() || PreparationTask || (GameState && GameState->IsMatchOver()))
+	if (!GetPawn() || StateTreeComponent->IsRunning()
+		|| (GameState && (!GameState->IsMatchStarted() || GameState->IsMatchOver())))
 	{
-		return;
+		return; // 타이틀 중이거나 경기가 끝났다.
 	}
-
-	PreparationTask = UAITask::NewAITask<UBIStateTreeReadyTask>(*this);
-	PreparationTask->Configure(PreparationIntro.LoadSynchronous(), PreparationIdle.LoadSynchronous(), PreparationFinsOpen.LoadSynchronous(),
-		PreparationFinsSpread.LoadSynchronous(), PreparationFinsClose.LoadSynchronous(),
-		PreparationChaseTransition.LoadSynchronous(),
-		PreparationFinsBlendTime, PreparationFinsSpreadBlendTime, PreparationFinsTiming);
-	PreparationTask->OnPrepared.BindUObject(this, &ABIBossAIController::HandlePreparationFinished);
-	PreparationTask->ReadyForActivation();
+	// StateTree는 준비(등장 연출) 상태부터 시작한다.
+	StateTreeComponent->StartLogic();
 }
 
-void ABIBossAIController::StopPreparation()
+void ABIBossAIController::AcquireTarget()
 {
-	if (UBIStateTreeReadyTask* Task = PreparationTask.Get())
+	const APlayerController* PlayerController = GetWorld()->GetFirstPlayerController();
+	TargetPlayer = PlayerController ? PlayerController->GetPawn() : nullptr;
+	if (TargetPlayer)
 	{
-		PreparationTask = nullptr;
-		Task->EndTask();
+		SetFocus(TargetPlayer);
 	}
-}
-
-void ABIBossAIController::HandlePreparationFinished()
-{
-	PreparationTask = nullptr;
-	const ABIGameState* GameState = GetWorld()->GetGameState<ABIGameState>();
-	if (GetPawn() && (!GameState || !GameState->IsMatchOver()))
+	else
 	{
-		const APlayerController* PlayerController = GetWorld()->GetFirstPlayerController();
-		TargetPlayer = PlayerController ? PlayerController->GetPawn() : nullptr;
-		if (TargetPlayer)
-		{
-			SetFocus(TargetPlayer);
-		}
-		else
-		{
-			UE_LOG(LogBIBossAI, Warning, TEXT("Boss has no player target at the end of preparation."));
-		}
-		StateTreeComponent->StartLogic();
+		UE_LOG(LogBIBossAI, Warning, TEXT("Boss has no player target at the end of preparation."));
 	}
 }
 
 void ABIBossAIController::HandleMatchEnded(bool bPlayerWon)
 {
-	StopPreparation();
 	StateTreeComponent->StopLogic(TEXT("Match ended"));
 	StopMovement();
 	ClearFocus(EAIFocusPriority::Gameplay);

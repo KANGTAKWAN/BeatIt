@@ -27,17 +27,6 @@ struct FBIBossPatternHit
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Timing", meta = (ClampMin = "1.0", EditCondition = "bJumpOnWindup"))
 	float WindupJumpHeightMultiplier = 1.f;
 
-	/** 타격 박 이후 목표 뒤로 이동하는 거리(cm). 0이면 제자리에서 공격한다. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0"))
-	float PassThroughDistance = 0.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0.01"))
-	double PassThroughBeats = 1.0;
-
-	/** 목표를 완전히 지나갈 때의 애니메이션 위치(초). 0이면 클립 끝을 사용한다. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Movement", meta = (ClampMin = "0", Units = "s"))
-	float PassThroughEndTime = 0.f;
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<UAnimSequenceBase> Sequence;
 
@@ -48,6 +37,18 @@ struct FBIBossPatternHit
 	/** 원본 모션에서 타격이 닿는 시각(초). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = "0.01", Units = "s"))
 	float ContactTime = 0.35f;
+
+	/** 타격 박에 맞춰 재생 속도를 계산한다. 꺼도 피해 판정은 원래 박에 발생한다. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+	bool bAutoSyncToBeat = true;
+
+	/** 이 타격까지의 수동 재생 배속. 새 모션은 처음부터 재생한다. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = "0.01", EditCondition = "!bAutoSyncToBeat"))
+	float PlayRate = 1.f;
+
+	/** 자동 동기화 시 허용할 최대 재생 배속. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = "0.01", EditCondition = "bAutoSyncToBeat"))
+	float MaxPlayRate = 2.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit", meta = (ClampMin = "0"))
 	float Damage = 15.f;
@@ -65,8 +66,7 @@ struct FBIBossPatternHit
 	float ForwardOffset = 125.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit")
-	FVector BoxExtent = FVector(125.f, 105.f, 100.f);
-};
+	FVector BoxExtent = FVector(125.f, 105.f, 100.f);};
 
 UCLASS(BlueprintType)
 class BEATIT_API UBIBossAttackPattern : public UDataAsset
@@ -82,8 +82,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pattern", meta = (ClampMin = "0"))
 	float AttackStartRange = 0.f;
 
+	/** 구르기 타격 박 이후 보스의 불꽃을 유지할 박 수. 플레이어 화상 피해와 무관하다. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Roll Fire", meta = (ClampMin = "0"))
+	double BossFireLingerBeats = 4.0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pattern", meta = (ClampMin = "0"))
 	double RecoveryBeats = 2.0;
+
+	/** 연속 모션의 마지막 타격 이후 재생 배속. 회복 박 수는 바뀌지 않는다. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pattern", meta = (ClampMin = "0.01"))
+	float RecoveryPlayRate = 1.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pattern")
 	TSubclassOf<UGameplayEffect> DamageEffect;

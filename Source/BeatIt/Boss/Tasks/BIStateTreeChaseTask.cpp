@@ -62,6 +62,7 @@ EStateTreeRunStatus FBIStateTreeChaseTask::UpdateChase(FInstanceDataType& Data, 
 	constexpr double FirstAttackBeat = 56.0;
 	const UBIRhythmSubsystem* Rhythm = Pawn->GetWorld()->GetSubsystem<UBIRhythmSubsystem>();
 	ABIBossCharacter* Boss = Cast<ABIBossCharacter>(Pawn);
+	bool bAttackPending = false;
 	if (Boss && Rhythm && Rhythm->IsBeatClockRunning() && Rhythm->GetCurrentBeat() >= FirstAttackBeat)
 	{
 		UAbilitySystemComponent* ASC = Boss->GetAbilitySystemComponent();
@@ -69,6 +70,7 @@ EStateTreeRunStatus FBIStateTreeChaseTask::UpdateChase(FInstanceDataType& Data, 
 		{
 			UGameplayAbility* AbilityInstance = Attack->GetPrimaryInstance();
 			UBIBossAttackAbility* AttackAbility = Cast<UBIBossAttackAbility>(AbilityInstance);
+			bAttackPending = true;
 			const bool bInExtendedRange = AttackAbility && AttackAbility->IsInExtendedAttackRange(Data.DistanceToTarget);
 			const bool bInAttackRange = bInExtendedRange || Data.AIController->GetPathFollowingComponent()->HasReached(
 				Target, EPathFollowingReachMode::OverlapAgentAndGoal, AcceptanceRadius);
@@ -94,8 +96,10 @@ EStateTreeRunStatus FBIStateTreeChaseTask::UpdateChase(FInstanceDataType& Data, 
 		return EStateTreeRunStatus::Running;
 	}
 	// 재추격에도 캡슐 반경을 포함한 같은 거리 기준을 사용한다.
+	// 공격할 차례면 여유 거리 없이 공격 거리까지 다시 붙는다(여유 거리 안에서 공격도 이동도 안 하고 서 있지 않게).
+	const float ResumeRadius = AcceptanceRadius + (bAttackPending ? 0.f : Data.ResumeSlack);
 	if (!Data.AIController->GetPathFollowingComponent()->HasReached(
-		Target, EPathFollowingReachMode::OverlapAgentAndGoal, AcceptanceRadius + Data.ResumeSlack))
+		Target, EPathFollowingReachMode::OverlapAgentAndGoal, ResumeRadius))
 	{
 		Data.AIController->MoveToActor(&Target, AcceptanceRadius);
 	}

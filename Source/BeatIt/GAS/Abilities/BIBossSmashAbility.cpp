@@ -35,12 +35,12 @@ void UBIBossSmashAbility::OnWindupStarted(ABIBossCharacter& Boss, APawn& Target,
 	}
 }
 
-float UBIBossSmashAbility::GetFollowupPlayRate(float CurrentPosition, float ContactTime, double SecondsUntilHit) const
+float UBIBossSmashAbility::GetFollowupPlayRate(float CurrentPosition, const FBIBossPatternHit& Hit, double SecondsUntilHit) const
 {
-	const float RemainingAnimation = ContactTime - CurrentPosition;
+	const float RemainingAnimation = Hit.ContactTime - CurrentPosition;
 	return SecondsUntilHit > 0.0 && RemainingAnimation > 0.f
-		? FMath::Min(2.5f, static_cast<float>(RemainingAnimation / SecondsUntilHit))
-		: 1.f;
+		? FMath::Min(Hit.MaxPlayRate, static_cast<float>(RemainingAnimation / SecondsUntilHit))
+		: FMath::Min(Hit.MaxPlayRate, 1.f);
 }
 
 void UBIBossSmashAbility::HandleWindupLanded(const FHitResult& Hit)

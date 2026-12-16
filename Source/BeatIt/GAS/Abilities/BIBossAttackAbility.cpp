@@ -234,31 +234,33 @@ void UBIBossAttackAbility::HandleAttackImpact(ABIBossCharacter& Boss, APawn& Tar
 	}
 
 	UAnimInstance* AnimInstance = Boss.GetMesh()->GetAnimInstance();
-	if (!HandleSpecialImpact(CurrentBeat, SecondsPerBeat) && AnimInstance)
+	const bool bMovementContact = ResolveMovementContact();
+	if (AnimInstance)
 	{
-		float PlayRate = 1.f;
+		float PlayRate = ActiveAttackPattern->RecoveryPlayRate;
 		if (Beat.Followup)
 		{
 			const double SecondsUntilNextHit = (Beat.FollowupBeat - CurrentBeat) * SecondsPerBeat;
-			PlayRate = GetFollowupPlayRate(AnimInstance->Montage_GetPosition(ActiveAttackMontage),
-				Beat.Followup->ContactTime, SecondsUntilNextHit);
+			PlayRate = Beat.Followup->bAutoSyncToBeat
+				? GetFollowupPlayRate(AnimInstance->Montage_GetPosition(ActiveAttackMontage), *Beat.Followup, SecondsUntilNextHit)
+				: Beat.Followup->PlayRate;
 		}
 		AnimInstance->Montage_SetPlayRate(ActiveAttackMontage, PlayRate);
 	}
 
-	if (CurrentBeat - Beat.HitBeat > MaxHitLatenessBeats)
+	if (!bMovementContact && CurrentBeat - Beat.HitBeat > MaxHitLatenessBeats)
 	{
 		return;
 	}
 
-	UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss hit %d at beat %.3f (target %.3f)"), Beat.HitNumber, CurrentBeat, Beat.HitBeat);
-	if (const FAnimMontageInstance* Instance = AnimInstance && ActiveAttackMontage
+	UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss hit %d at beat %.3f (target %.3f)"), Beat.HitNumber, CurrentBeat, Beat.HitBeat);	if (const FAnimMontageInstance* Instance = AnimInstance && ActiveAttackMontage
 		? AnimInstance->GetInstanceForMontage(ActiveAttackMontage) : nullptr)
 	{
 		UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss contact pose %d at %.3fs (target %.3fs)"),
 			Beat.HitNumber, Instance->GetPosition(), Beat.Hit->ContactTime);
 	}
-	const BIBossAttackHit::FAppliedDamage Damage = BIBossAttackHit::Apply(*this, Boss, Target, *Beat.Hit, ActiveAttackPattern->DamageEffect);
+	const BIBossAttackHit::FAppliedDamage Damage = BIBossAttackHit::Apply(*this, Boss, Target, *Beat.Hit,
+		ActiveAttackPattern->DamageEffect, bMovementContact);
 	if (Damage.Spec.IsValid())
 	{
 		if (ABIPlayerCharacter* Player = Cast<ABIPlayerCharacter>(&Target))
@@ -300,8 +302,7 @@ void UBIBossAttackAbility::StartAttackWindup(ABIBossCharacter& Boss, APawn& Targ
 		return;
 	}
 
-	LockAttackFacing(Boss, Target);
-	OnWindupStarted(Boss, Target, Hit, *ActiveAttackMontage, CurrentBeat, Beat.HitBeat);
+	LockAttackFacing(Boss, Target);	OnWindupStarted(Boss, Target, Hit, *ActiveAttackMontage, CurrentBeat, Beat.HitBeat);
 }
 
 UAnimMontage* UBIBossAttackAbility::PlayAttackMontage(ABIBossCharacter& Boss, const FBIBossPatternHit& Hit,
@@ -316,7 +317,7 @@ UAnimMontage* UBIBossAttackAbility::PlayAttackMontage(ABIBossCharacter& Boss, co
 	const UAnimMontage* PreviousMontage = ActiveAttackMontage && AnimInstance->Montage_IsActive(ActiveAttackMontage)
 		? ActiveAttackMontage.Get() : nullptr;
 	const BIBossAttackMontage::FPlaybackSettings Settings = BIBossAttackMontage::CalculatePlaybackSettings(
-		*Hit.Sequence, PreviousMontage, Hit.ContactTime, SecondsUntilHit);
+		Hit, PreviousMontage, SecondsUntilHit);
 	return AnimInstance->PlaySlotAnimationAsDynamicMontage_WithBlendSettings(
 		Hit.Sequence, TEXT("DefaultSlot"), Settings.BlendIn, Settings.BlendOut, Settings.PlayRate, 1, -1.f, Settings.StartTime);
 }

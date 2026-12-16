@@ -6,6 +6,7 @@
 #include "GAS/BIGameplayTags.h"
 #include "UI/BIHUDWidget.h"
 #include "UI/BIResultWidget.h"
+#include "Title/BITitleWidget.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBIUI, Log, All);
 
@@ -24,6 +25,7 @@ void ABIPlayerController::BeginPlay()
 
 	if (ABIGameState* State = GetWorld()->GetGameState<ABIGameState>())
 	{
+		State->OnMatchStarted.AddDynamic(this, &ABIPlayerController::HideTitle);
 		State->OnMatchEnded.AddDynamic(this, &ABIPlayerController::ShowResult);
 	}
 	else
@@ -116,6 +118,36 @@ UBIHUDWidget* ABIPlayerController::GetOrCreateHUD()
 	HUDWidget = CreateWidget<UBIHUDWidget>(this, HUDWidgetClass);
 	HUDWidget->AddToViewport();
 	return HUDWidget;
+}
+
+void ABIPlayerController::ShowTitle()
+{
+	if (!IsLocalController() || TitleWidget)
+	{
+		return;
+	}
+	if (!TitleWidgetClass)
+	{
+		UE_LOG(LogBIUI, Warning, TEXT("TitleWidgetClass가 비어 있음 (BP_BIPlayerController에서 지정)"));
+		return;
+	}
+
+	// HUD와 결과 화면보다 위에 덮는다.
+	TitleWidget = CreateWidget<UBITitleWidget>(this, TitleWidgetClass);
+	TitleWidget->AddToViewport(/*ZOrder=*/20);
+	TitleWidget->FocusStartButton(*this);
+}
+
+void ABIPlayerController::HideTitle()
+{
+	if (!TitleWidget)
+	{
+		return;
+	}
+	TitleWidget->RemoveFromParent();
+	TitleWidget = nullptr;
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
 }
 
 void ABIPlayerController::ShowResult(bool bPlayerWon)

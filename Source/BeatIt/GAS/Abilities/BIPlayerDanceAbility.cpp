@@ -6,6 +6,7 @@
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GAS/BIAttributeSet.h"
 #include "GAS/BIGameplayTags.h"
 #include "Player/BIPlayerCharacter.h"
@@ -83,6 +84,8 @@ void UBIPlayerDanceAbility::ActivateAbility(FGameplayAbilitySpecHandle Handle, c
 
 		DanceAnimInstance = AnimInstance;
 		DanceMontage = Montage;
+		// 춤은 제자리에서 춘다. 남은 이동 관성을 없앤다(움직이면 캐릭터가 춤을 취소한다).
+		Player->GetCharacterMovement()->StopMovementImmediately();
 		FOnMontageEnded EndDelegate = FOnMontageEnded::CreateUObject(this, &UBIPlayerDanceAbility::OnMontageEnded);
 		AnimInstance->Montage_SetEndDelegate(EndDelegate, Montage);
 		FOnMontageBlendingOutStarted BlendDelegate = FOnMontageBlendingOutStarted::CreateUObject(

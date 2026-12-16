@@ -6,133 +6,67 @@
 
 class USoundBase;
 
-/** 동작에 맞춰 한 번 재생할 수 있는 효과음. 명중 판정, 반복음, UI는 제외한다. */
+/**
+ * 여러 애니메이션이 함께 쓰는 효과음. 애니메이션 하나에서만 쓰는 클립(보스 공격·등장·포효 등)은
+ * 노티파이의 Sound로 직접 지정한다. 명중 판정, 반복음, UI는 제외한다.
+ */
 UENUM(BlueprintType)
 enum class EBIAnimationSound : uint8
 {
 	None,
 	AttackSwing,
 	HeavyAttackSwing,
-	LightHits,
-	MediumHits,
-	HeavyHit,
+	Damage,
 	Dodge,
 	Footsteps,
 	Jump,
-	Land,
-	IntroLand,
-	FinsOpen,
-	FinsClose,
-	IdleBreakRoar,
-	Swing1,
-	Swing2,
-	Swing3,
-	SmashJump,
-	RollIgnite
+	BossFootsteps
 };
 
-/** 공용 효과음 설정. 비어 있는 슬롯은 소리를 재생하지 않는다. */
+/** 공용 효과음 설정. 비어 있는 슬롯은 소리를 재생하지 않는다. 변형 무작위 선택은 MetaSound가 맡는다. */
 UCLASS(BlueprintType)
 class BEATIT_API UBISoundSlots : public UDataAsset
 {
 	GENERATED_BODY()
 
 public:
-	UBISoundSlots();
 	USoundBase* ResolveAnimationSound(EBIAnimationSound Slot) const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Attack")
 	TObjectPtr<USoundBase> AttackSwing;
 
+	/** 플레이어 공격이 보스에게 맞았을 때(맞은 위치에서). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Attack")
-	TObjectPtr<USoundBase> AttackHit;
+	TObjectPtr<USoundBase> Hit;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Attack")
 	TObjectPtr<USoundBase> HeavyAttackSwing;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Attack")
-	TObjectPtr<USoundBase> HeavyAttackHit;
-
+	/** 플레이어가 맞았을 때. 피격 몽타주(약·중·강) 모두 같은 소리를 쓴다. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Hit Reaction")
-	TArray<TObjectPtr<USoundBase>> LightHits;
+	TObjectPtr<USoundBase> Damage;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Hit Reaction")
-	TArray<TObjectPtr<USoundBase>> MediumHits;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Hit Reaction")
-	TObjectPtr<USoundBase> HeavyHit;
+	/** 막기를 시작할 때 한 번. 막기가 끝나면 페이드아웃한다. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Defense")
+	TObjectPtr<USoundBase> BlockStart;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Defense")
 	TObjectPtr<USoundBase> BlockSuccess;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Defense")
-	TObjectPtr<USoundBase> GuardBreak;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Defense")
 	TObjectPtr<USoundBase> Dodge;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Movement")
-	TArray<TObjectPtr<USoundBase>> Footsteps;
+	TObjectPtr<USoundBase> Footsteps;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Movement")
 	TObjectPtr<USoundBase> Jump;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Movement")
-	TObjectPtr<USoundBase> Land;
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Status")
-	TObjectPtr<USoundBase> BurnLoop;
+	TObjectPtr<USoundBase> BurnTick;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player|Status")
-	TObjectPtr<USoundBase> DanceHealStart;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Preparation")
-	TObjectPtr<USoundBase> IntroLand;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Preparation")
-	TObjectPtr<USoundBase> FinsOpen;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Preparation")
-	TObjectPtr<USoundBase> FinsClose;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Preparation")
-	TObjectPtr<USoundBase> IdleBreakRoar;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Swing")
-	TObjectPtr<USoundBase> Swing1;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Swing")
-	TObjectPtr<USoundBase> Swing2;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Swing")
-	TObjectPtr<USoundBase> Swing3;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Smash")
-	TObjectPtr<USoundBase> SmashJump;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Smash")
-	TObjectPtr<USoundBase> SmashImpact1;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Smash")
-	TObjectPtr<USoundBase> SmashImpact2;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Smash")
-	TObjectPtr<USoundBase> SmashImpact3;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Smash")
-	TObjectPtr<USoundBase> SmashImpact4;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Smash")
-	TObjectPtr<USoundBase> SmashImpact5;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Rolling Charge")
-	TObjectPtr<USoundBase> RollIgnite;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Rolling Charge")
-	TObjectPtr<USoundBase> RollLoop;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Rolling Charge")
-	TObjectPtr<USoundBase> RollWallHit;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Movement")
+	TObjectPtr<USoundBase> BossFootsteps;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI|Menu")
 	TObjectPtr<USoundBase> Focus;

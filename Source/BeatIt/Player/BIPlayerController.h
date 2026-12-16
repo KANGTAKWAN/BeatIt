@@ -8,9 +8,10 @@ class ABICharacterBase;
 class UAbilitySystemComponent;
 class UBIHUDWidget;
 class UBIResultWidget;
+class UBITitleWidget;
 
 /**
- * 화면 UI 담당: 전투 HUD(체력바)와 경기 종료 결과 화면.
+ * 화면 UI 담당: 타이틀, 전투 HUD(체력바), 경기 종료 결과 화면.
  * (버튼 동작은 위젯이 GameMode를 직접 호출한다. 싱글 플레이 전제.)
  */
 UCLASS()
@@ -22,6 +23,9 @@ public:
 	/** 보스 체력바에 연결한다(보스가 BeginPlay에서 호출). */
 	void ShowBossHealth(ABICharacterBase* Boss);
 
+	/** 타이틀을 HUD 위에 덮고 입력을 UI로만 받는다. 경기가 시작되면(OnMatchStarted) 닫는다. */
+	void ShowTitle();
+
 	/** 개발 빌드에서 현재 플레이어의 무적을 켜거나 끈다. */
 	UFUNCTION(Exec)
 	void BIDebugInvulnerable(bool bEnabled);
@@ -30,6 +34,10 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
+
+	/** 경기 시작 전 띄울 타이틀(WBP_Title 지정). 불투명하게 아레나를 가린다. */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
+	TSubclassOf<UBITitleWidget> TitleWidgetClass;
 
 	/** 전투 중 띄울 HUD(WBP_HUD 지정). */
 	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
@@ -46,9 +54,16 @@ private:
 	/** HUD를 처음 요청받을 때 만들어 화면에 붙인다. 빙의·보스 등록 중 먼저 오는 쪽이 만든다. */
 	UBIHUDWidget* GetOrCreateHUD();
 
-	/** GameState의 OnMatchEnded에 연결. 결과 화면을 띄운다. */
+	/** GameState의 OnMatchStarted에 연결. 타이틀을 닫고 게임 입력으로 돌린다. */
+	UFUNCTION()
+	void HideTitle();
+
+	/** GameState의 OnMatchEnded에 연결. 결과 화면을 바로 띄운다(뒤로 보스가 쓰러지고 플레이어가 춤춘다). */
 	UFUNCTION()
 	void ShowResult(bool bPlayerWon);
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBITitleWidget> TitleWidget;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBIHUDWidget> HUDWidget;

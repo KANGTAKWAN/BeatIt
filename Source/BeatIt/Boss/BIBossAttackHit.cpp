@@ -25,7 +25,7 @@ namespace
 }
 
 BIBossAttackHit::FAppliedDamage BIBossAttackHit::Apply(const UGameplayAbility& Ability, const ABIBossCharacter& Boss,
-	APawn& Target, const FBIBossPatternHit& Hit, TSubclassOf<UGameplayEffect> DamageEffect)
+	APawn& Target, const FBIBossPatternHit& Hit, TSubclassOf<UGameplayEffect> DamageEffect, bool bMovementContact)
 {
 	UAbilitySystemComponent* SourceASC = Ability.GetAbilitySystemComponentFromActorInfo();
 	UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(&Target);
@@ -34,7 +34,7 @@ BIBossAttackHit::FAppliedDamage BIBossAttackHit::Apply(const UGameplayAbility& A
 		return {};
 	}
 
-	if (!IsTargetInHitRange(Boss, Hit, Target))
+	if (!bMovementContact && !IsTargetInHitRange(Boss, Hit, Target))
 	{
 		UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss attack missed %s: local offset %s"),
 			*Target.GetName(), *Boss.GetActorQuat().UnrotateVector(Target.GetActorLocation() - Boss.GetActorLocation()).ToCompactString());

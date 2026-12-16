@@ -6,6 +6,8 @@
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Camera/CameraComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Game/BIGameState.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -42,6 +44,7 @@ ABIPlayerCharacter::ABIPlayerCharacter()
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->bOrientRotationToMovement = true;
 	Movement->RotationRate = FRotator(0.f, 720.f, 0.f);
+	Movement->MaxWalkSpeed = 750.f; // 엔진 기본 600보다 빠르게. 보스(350)와 거리를 벌리기 쉽다.
 
 	SpringArmComponent = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArmComponent"));
 	SpringArmComponent->SetupAttachment(RootComponent);
@@ -54,6 +57,15 @@ ABIPlayerCharacter::ABIPlayerCharacter()
 }
 
 #pragma region Lifecycle
+void ABIPlayerCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	if (ABIGameState* State = GetWorld()->GetGameState<ABIGameState>())
+	{
+		State->OnMatchEnded.AddDynamic(this, &ABIPlayerCharacter::HandleMatchEnded);
+	}
+}
+
 void ABIPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UBIRhythmSubsystem* Rhythm = GetWorld()->GetSubsystem<UBIRhythmSubsystem>(); Rhythm && PendingDanceBeat)
@@ -134,6 +146,14 @@ void ABIPlayerCharacter::Move(const FInputActionValue& Value)
 {
 	// X = 오른쪽, Y = 앞 (IMC_BeatIt의 Swizzle/Negate 설정 기준)
 	const FVector2D Axis = Value.Get<FVector2D>();
+	if (AbilitySystem->HasMatchingGameplayTag(BITags::State_Attacking))
+	{
+		return; // 공격 중에는 제자리에서 친다.
+	}
+	if (!Axis.IsNearlyZero())
+	{
+		StopDance();
+	}
 
 	// 카메라가 보는 방향 기준으로 이동한다(위아래 기울기는 무시).
 	const FRotator YawRotation(0.f, GetControlRotation().Yaw, 0.f);
@@ -273,14 +293,64 @@ void ABIPlayerCharacter::StartStaminaRegen()
 	StaminaRegenHandle = AbilitySystem->ApplyGameplayEffectToSelf(StaminaRegenEffect->GetDefaultObject<UGameplayEffect>(), 1.f, Context);
 }
 
+void ABIPlayerCharacter::StopDance()
+{
+	if (UBIRhythmSubsystem* Rhythm = GetWorld()->GetSubsystem<UBIRhythmSubsystem>(); Rhythm && PendingDanceBeat)
+	{
+		Rhythm->CancelScheduledBeat(PendingDanceBeat);
+		PendingDanceBeat = 0;
+	}
+	if (const FGameplayAbilitySpec* Dance = AbilitySystem->FindAbilitySpecFromHandle(DanceAbilityHandle); Dance && Dance->IsActive())
+	{
+		AbilitySystem->CancelAbilityHandle(DanceAbilityHandle);
+	}
+}
+
+void ABIPlayerCharacter::HandleMatchEnded(bool bPlayerWon)
+{
+	// 결과 화면이 입력을 UI로 가져가면 게임은 키를 뗀 것을 받지 못해 마지막 이동 입력이 계속 들어온다.
+	// 캐릭터 입력을 끊어 경기 종료 뒤에는 움직이지 않게 한다.
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		DisableInput(PC);
+	}
+	if (!bPlayerWon || !DanceAnimation)
+	{
+		return;
+	}
+	StopDance();
+	AbilitySystem->CancelAllAbilities();
+	GetCharacterMovement()->StopMovementImmediately();
+
+	// 춤 Ability와 같은 메시(춤 애니메이션과 스켈레톤이 같은 메시)에서 재생한다. 회복은 없는 연출용 춤이다.
+	TInlineComponentArray<USkeletalMeshComponent*> Meshes(this);
+	for (USkeletalMeshComponent* MeshComponent : Meshes)
+	{
+		const USkeletalMesh* Asset = MeshComponent->GetSkeletalMeshAsset();
+		UAnimInstance* AnimInstance = MeshComponent->GetAnimInstance();
+		if (!Asset || Asset->GetSkeleton() != DanceAnimation->GetSkeleton() || !AnimInstance)
+		{
+			continue;
+		}
+		if (UAnimMontage* Montage = AnimInstance->PlaySlotAnimationAsDynamicMontage(DanceAnimation, TEXT("DefaultSlot"), 0.2f, 0.2f))
+		{
+			const FName Section = Montage->GetSectionName(0);
+			AnimInstance->Montage_SetNextSection(Section, Section, Montage);
+		}
+		return;
+	}
+}
+
 void ABIPlayerCharacter::OnJumpPressed()
 {
+	StopDance();
 	// 실행 조건(CanActivateAbility)은 Ability가 판단한다. 못 뛰면 false가 돌아올 뿐.
 	AbilitySystem->TryActivateAbility(JumpHandle);
 }
 
 void ABIPlayerCharacter::OnAttackPressed()
 {
+	StopDance();
 	// ① 공격 중이면: 실행 중인 공격 Ability가 이 이벤트를 받아 다음 타를 이어 붙인다(아니면 받는 쪽이 없어 무시).
 	FGameplayEventData Payload;
 	AbilitySystem->HandleGameplayEvent(BITags::Event_Attack_Input, &Payload);
@@ -292,18 +362,21 @@ void ABIPlayerCharacter::OnAttackPressed()
 
 void ABIPlayerCharacter::OnHeavyAttackPressed()
 {
+	StopDance();
 	// 어떤 공격이든 실행 중이면 Ability.Attack 태그 차단으로 거부된다.
 	AbilitySystem->TryActivateAbility(HeavyAttackHandle);
 }
 
 void ABIPlayerCharacter::OnDodgePressed()
 {
+	StopDance();
 	// 공격 중(Ability.Dodge 차단)이거나 스태미나가 모자라면(Cost) 거부된다.
 	AbilitySystem->TryActivateAbility(DodgeHandle);
 }
 
 void ABIPlayerCharacter::OnBlockPressed()
 {
+	StopDance();
 	// 공격·회피 중(Ability.Block 차단)이면 거부된다. 그 동작이 끝난 뒤 막으려면 키를 다시 눌러야 한다.
 	AbilitySystem->TryActivateAbility(BlockHandle);
 }

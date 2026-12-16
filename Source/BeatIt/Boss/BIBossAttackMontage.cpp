@@ -1,14 +1,20 @@
 #include "Boss/BIBossAttackMontage.h"
 
 #include "Animation/AnimSequenceBase.h"
+#include "Boss/BIBossAttackPattern.h"
 
 BIBossAttackMontage::FPlaybackSettings BIBossAttackMontage::CalculatePlaybackSettings(
-	const UAnimSequenceBase& Sequence, const UAnimMontage* PreviousMontage, float ContactTime, double SecondsUntilHit)
+	const FBIBossPatternHit& Hit, const UAnimMontage* PreviousMontage, double SecondsUntilHit)
 {
 	FPlaybackSettings Settings;
-	ContactTime = FMath::Clamp(ContactTime, 0.01f, Sequence.GetPlayLength());
-	Settings.PlayRate = FMath::Min(2.5f, static_cast<float>(ContactTime / SecondsUntilHit));
-	Settings.StartTime = FMath::Max(0.f, ContactTime - Settings.PlayRate * static_cast<float>(SecondsUntilHit));
+	const UAnimSequenceBase& Sequence = *Hit.Sequence;
+	Settings.PlayRate = Hit.PlayRate;
+	if (Hit.bAutoSyncToBeat)
+	{
+		const float ContactTime = FMath::Clamp(Hit.ContactTime, 0.01f, Sequence.GetPlayLength());
+		Settings.PlayRate = FMath::Min(Hit.MaxPlayRate, static_cast<float>(ContactTime / SecondsUntilHit));
+		Settings.StartTime = FMath::Max(0.f, ContactTime - Settings.PlayRate * static_cast<float>(SecondsUntilHit));
+	}
 
 	float MaxBlendIn = 0.22f;
 	if (PreviousMontage)
