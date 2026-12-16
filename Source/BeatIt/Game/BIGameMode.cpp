@@ -74,11 +74,7 @@ void ABIGameMode::RestartMatch()
 
 void ABIGameMode::ReturnToTitle()
 {
-	if (!IsMatchOver())
-	{
-		return;
-	}
-	// 옵션 없이 같은 맵을 다시 연다 → StartPlay에서 타이틀을 띄운다.
+	// 결과 화면과 전투 중 일시정지 메뉴 양쪽에서 부른다. 옵션 없이 같은 맵을 다시 연다 → StartPlay에서 타이틀을 띄운다.
 	UGameplayStatics::OpenLevel(this, FName(UGameplayStatics::GetCurrentLevelName(this)));
 }
 

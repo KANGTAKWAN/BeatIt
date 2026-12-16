@@ -7,11 +7,13 @@
 class ABICharacterBase;
 class UAbilitySystemComponent;
 class UBIHUDWidget;
+class UBIPauseWidget;
 class UBIResultWidget;
 class UBITitleWidget;
+class UInputAction;
 
 /**
- * 화면 UI 담당: 타이틀, 전투 HUD(체력바), 경기 종료 결과 화면.
+ * 화면 UI 담당: 타이틀, 전투 HUD(체력바), 일시정지 메뉴, 경기 종료 결과 화면.
  * (버튼 동작은 위젯이 GameMode를 직접 호출한다. 싱글 플레이 전제.)
  */
 UCLASS()
@@ -26,6 +28,9 @@ public:
 	/** 타이틀을 HUD 위에 덮고 입력을 UI로만 받는다. 경기가 시작되면(OnMatchStarted) 닫는다. */
 	void ShowTitle();
 
+	/** 일시정지 메뉴를 닫고 게임을 이어서 진행한다(UBIPauseWidget의 계속하기·ESC). */
+	void ClosePauseMenu();
+
 	/** 개발 빌드에서 현재 플레이어의 무적을 켜거나 끈다. */
 	UFUNCTION(Exec)
 	void BIDebugInvulnerable(bool bEnabled);
@@ -34,6 +39,7 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
+	virtual void SetupInputComponent() override;
 
 	/** 경기 시작 전 띄울 타이틀(WBP_Title 지정). 불투명하게 아레나를 가린다. */
 	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
@@ -46,6 +52,14 @@ protected:
 	/** 경기가 끝나면 띄울 결과 위젯(WBP_Result 지정). */
 	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
 	TSubclassOf<UBIResultWidget> ResultWidgetClass;
+
+	/** 전투 중 ESC로 띄울 일시정지 메뉴(WBP_Pause 지정). */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|UI")
+	TSubclassOf<UBIPauseWidget> PauseWidgetClass;
+
+	/** 일시정지 메뉴를 여는 입력(IA_Pause, IMC_BeatIt에서 ESC에 매핑). */
+	UPROPERTY(EditDefaultsOnly, Category = "BI|Input")
+	TObjectPtr<UInputAction> PauseAction;
 
 private:
 	void SetDebugInvulnerabilityTarget(UAbilitySystemComponent* ASC);
@@ -62,9 +76,15 @@ private:
 	UFUNCTION()
 	void ShowResult(bool bPlayerWon);
 
+	/** PauseAction에 연결. 게임을 멈추고 메뉴를 띄운다. 타이틀·결과 화면에서는 입력이 UI로만 가서 불리지 않는다. */
+	void OpenPauseMenu();
+
 	UPROPERTY(Transient)
 	TObjectPtr<UBITitleWidget> TitleWidget;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBIHUDWidget> HUDWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBIPauseWidget> PauseWidget;
 };

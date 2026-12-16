@@ -102,6 +102,28 @@ void UBIRhythmSubsystem::StopBeatClock()
 	}
 }
 
+void UBIRhythmSubsystem::SetBeatClockPaused(bool bPaused)
+{
+	if (!bBeatClockRunning || !QuartzClock)
+	{
+		return;
+	}
+
+	UQuartzClockHandle* ClockHandle = QuartzClock;
+	if (bPaused)
+	{
+		QuartzClock->PauseClock(GetWorld(), ClockHandle);
+	}
+	else
+	{
+		QuartzClock->ResumeClock(GetWorld(), ClockHandle);
+	}
+	if (MusicComponent)
+	{
+		MusicComponent->SetPaused(bPaused);
+	}
+}
+
 uint64 UBIRhythmSubsystem::ScheduleAtBeat(double TargetBeat, FBIBeatCallback Callback)
 {
 	if (!bBeatClockRunning || !FMath::IsFinite(TargetBeat) || TargetBeat < 0.0 || !Callback.IsBound())

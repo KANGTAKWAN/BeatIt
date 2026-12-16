@@ -25,6 +25,9 @@ public:
 	void StartBeatClock();
 	void StopBeatClock();
 
+	/** 일시정지 동안 박 위치가 흐르지 않도록 클럭과 배경음악을 함께 멈추거나 다시 재생한다. */
+	void SetBeatClockPaused(bool bPaused);
+
 	/** 목표 박에 도달한 첫 게임 틱에 한 번 호출한다. 0은 예약 실패를 뜻한다. */
 	uint64 ScheduleAtBeat(double TargetBeat, FBIBeatCallback Callback);
 	void CancelScheduledBeat(uint64 Handle);

@@ -2,9 +2,12 @@
 
 #include "AbilitySystemComponent.h"
 #include "Character/BICharacterBase.h"
+#include "EnhancedInputComponent.h"
 #include "Game/BIGameState.h"
 #include "GAS/BIGameplayTags.h"
+#include "Rhythm/BIRhythmSubsystem.h"
 #include "UI/BIHUDWidget.h"
+#include "UI/BIPauseWidget.h"
 #include "UI/BIResultWidget.h"
 #include "Title/BITitleWidget.h"
 
@@ -48,6 +51,67 @@ void ABIPlayerController::OnUnPossess()
 {
 	SetDebugInvulnerabilityTarget(nullptr);
 	Super::OnUnPossess();
+}
+
+void ABIPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+
+	// 매핑(ESC → IA_Pause)은 폰이 등록하는 IMC_BeatIt에 있다.
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent);
+	if (Input && PauseAction)
+	{
+		Input->BindAction(PauseAction, ETriggerEvent::Started, this, &ABIPlayerController::OpenPauseMenu);
+	}
+}
+
+void ABIPlayerController::OpenPauseMenu()
+{
+	if (PauseWidget || IsPaused())
+	{
+		return;
+	}
+	if (!PauseWidgetClass)
+	{
+		UE_LOG(LogBIUI, Warning, TEXT("PauseWidgetClass가 비어 있음 (BP_BIPlayerController에서 지정)"));
+		return;
+	}
+
+	SetPause(true);
+	if (UBIRhythmSubsystem* Rhythm = GetWorld()->GetSubsystem<UBIRhythmSubsystem>())
+	{
+		Rhythm->SetBeatClockPaused(true);
+	}
+
+	// HUD 위, 결과 화면·타이틀 아래.
+	PauseWidget = CreateWidget<UBIPauseWidget>(this, PauseWidgetClass);
+	PauseWidget->AddToViewport(/*ZOrder=*/15);
+
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(PauseWidget->TakeWidget());
+	SetInputMode(InputMode);
+	SetShowMouseCursor(true);
+}
+
+void ABIPlayerController::ClosePauseMenu()
+{
+	if (!PauseWidget)
+	{
+		return;
+	}
+	PauseWidget->RemoveFromParent();
+	PauseWidget = nullptr;
+
+	if (UBIRhythmSubsystem* Rhythm = GetWorld()->GetSubsystem<UBIRhythmSubsystem>())
+	{
+		Rhythm->SetBeatClockPaused(false);
+	}
+	SetPause(false);
+
+	// UI 모드는 키를 뗀 입력을 게임에 전달하지 않는다. 메뉴를 열 때 누르고 있던 이동 키가 계속 눌린 것으로 남지 않게 비운다.
+	FlushPressedKeys();
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
 }
 
 void ABIPlayerController::BIDebugInvulnerable(bool bEnabled)
