@@ -24,3 +24,6 @@ compile_commands.json
 
 # Claude Code: 개인 로컬 설정 (권한 등, PC마다 다름)
 .claude/settings.local.json
+
+# MCP 서버 설정 (로컬 에디터 주소, 개인 개발 도구)
+.mcp.json
