@@ -241,9 +241,9 @@ void UBIBossAttackAbility::HandleAttackImpact(ABIBossCharacter& Boss, APawn& Tar
 		if (Beat.Followup)
 		{
 			const double SecondsUntilNextHit = (Beat.FollowupBeat - CurrentBeat) * SecondsPerBeat;
-			PlayRate = Beat.Followup->bAutoSyncToBeat
+			PlayRate = BIBossAttackMontage::UsesAutoSync(*Beat.Followup)
 				? GetFollowupPlayRate(AnimInstance->Montage_GetPosition(ActiveAttackMontage), *Beat.Followup, SecondsUntilNextHit)
-				: Beat.Followup->PlayRate;
+				: (Beat.Followup->bAutoSyncToBeat ? 1.f : Beat.Followup->PlayRate);
 		}
 		AnimInstance->Montage_SetPlayRate(ActiveAttackMontage, PlayRate);
 	}
@@ -253,7 +253,10 @@ void UBIBossAttackAbility::HandleAttackImpact(ABIBossCharacter& Boss, APawn& Tar
 		return;
 	}
 
-	UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss hit %d at beat %.3f (target %.3f)"), Beat.HitNumber, CurrentBeat, Beat.HitBeat);	if (const FAnimMontageInstance* Instance = AnimInstance && ActiveAttackMontage
+	// smooth: 계단을 편 시계로 본 지금 박 위치. 다듬기를 꺼 둔 비교 측정에서도 같은 기준으로 늦음을 잰다.
+	const UBIRhythmSubsystem* LogRhythm = GetAttackRhythm();
+	UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss hit %d at beat %.3f (target %.3f, smooth %.3f)"), Beat.HitNumber, CurrentBeat, Beat.HitBeat,
+		LogRhythm ? LogRhythm->GetSmoothBeat() : -1.0);	if (const FAnimMontageInstance* Instance = AnimInstance && ActiveAttackMontage
 		? AnimInstance->GetInstanceForMontage(ActiveAttackMontage) : nullptr)
 	{
 		UE_LOG(LogBIBossAttack, Verbose, TEXT("Boss contact pose %d at %.3fs (target %.3fs)"),

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Rhythm/BIClockSmoother.h"
 #include "Sound/QuartzQuantizationUtilities.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "BIRhythmSubsystem.generated.h"
@@ -48,6 +49,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "BI|Rhythm")
 	double GetCurrentBeat() const;
 
+	/** Quartz 값을 그대로 쓴 박 위치(오디오 묶음마다 약 21ms씩 뛴다). 클럭 정지 시 음수. */
+	double GetRawBeat() const;
+
+	/** Quartz의 계단을 편 박 위치(FBIClockSmoother). 클럭 정지 시 음수. bi.Rhythm.SmoothClock이 켜져 있으면 GetCurrentBeat와 같다. */
+	double GetSmoothBeat() const;
+
 	/** 여러 정박이 한 프레임에 지나면 가장 최근 정박만 전달한다. */
 	UPROPERTY(BlueprintAssignable, Category = "BI|Rhythm")
 	FBIBeatSignature OnBeat;
@@ -80,6 +87,8 @@ private:
 
 	bool bBeatClockRunning = false;
 	int64 LastBroadcastBeat = -1;
+	/** Quartz의 계단을 펴는 계산. 매 틱 갱신해 둔다(GetSmoothBeat). */
+	mutable FBIClockSmoother Smoother;
 	uint64 NextScheduledBeatHandle = 1;
 	TMap<uint64, FScheduledBeat> ScheduledBeats;
 };

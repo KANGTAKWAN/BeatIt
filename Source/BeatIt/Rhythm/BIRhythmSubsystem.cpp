@@ -2,6 +2,8 @@
 
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Guid.h"
 #include "Quartz/AudioMixerClockHandle.h"
@@ -10,12 +12,21 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogBIRhythm, Log, All);
 
+namespace
+{
+	TAutoConsoleVariable<bool> CVarBISmoothClock(
+		TEXT("bi.Rhythm.SmoothClock"),
+		true,
+		TEXT("1: 박 위치에 Quartz의 계단을 편 시계를 쓴다. 0: Quartz 값을 그대로 쓴다(비교 측정용)."));
+}
+
 void UBIRhythmSubsystem::StartBeatClock()
 {
 	StopBeatClock();
 
 	UWorld* World = GetWorld();
 	LastBroadcastBeat = -1;
+	Smoother.Reset();
 
 	UQuartzSubsystem* Quartz = UQuartzSubsystem::Get(World);
 	if (!Quartz)
@@ -202,6 +213,11 @@ void UBIRhythmSubsystem::HandleMusicFinished()
 
 double UBIRhythmSubsystem::GetCurrentBeat() const
 {
+	return CVarBISmoothClock.GetValueOnAnyThread() ? GetSmoothBeat() : GetRawBeat();
+}
+
+double UBIRhythmSubsystem::GetRawBeat() const
+{
 	if (!bBeatClockRunning || !QuartzClock)
 	{
 		return -1.0;
@@ -211,11 +227,25 @@ double UBIRhythmSubsystem::GetCurrentBeat() const
 	return Elapsed / GetSecondsPerBeat();
 }
 
+double UBIRhythmSubsystem::GetSmoothBeat() const
+{
+	if (!bBeatClockRunning || !QuartzClock)
+	{
+		return -1.0;
+	}
+
+	// Quartz는 오디오 묶음(약 21ms)마다 한꺼번에 갱신된다. 실제 시각으로 고르게 이어, 박을 지난 것을 그 프레임에 바로 안다.
+	const double Elapsed = Smoother.Smooth(QuartzClock->GetEstimatedRunTime(GetWorld()), FPlatformTime::Seconds());
+	return Elapsed / GetSecondsPerBeat();
+}
+
 void UBIRhythmSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
 	const UQuartzClockHandle* ClockAtTickStart = QuartzClock.Get();
+	// 다듬기는 매 틱 갱신해 둔다(꺼 둔 비교 측정에서도 GetSmoothBeat를 기준값으로 쓸 수 있게).
+	GetSmoothBeat();
 	const double CurrentBeat = GetCurrentBeat();
 	if (CurrentBeat < 0.0)
 	{

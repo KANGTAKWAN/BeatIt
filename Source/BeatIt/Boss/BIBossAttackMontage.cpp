@@ -2,14 +2,29 @@
 
 #include "Animation/AnimSequenceBase.h"
 #include "Boss/BIBossAttackPattern.h"
+#include "HAL/IConsoleManager.h"
+
+namespace
+{
+	TAutoConsoleVariable<bool> CVarBIBossAutoSyncToBeat(
+		TEXT("bi.Boss.AutoSyncToBeat"),
+		true,
+		TEXT("0: 비교 측정용. 보스 공격 모션을 박자에 맞추지 않고 처음부터 1배속으로 재생한다."));
+}
+
+bool BIBossAttackMontage::UsesAutoSync(const FBIBossPatternHit& Hit)
+{
+	return Hit.bAutoSyncToBeat && CVarBIBossAutoSyncToBeat.GetValueOnGameThread();
+}
 
 BIBossAttackMontage::FPlaybackSettings BIBossAttackMontage::CalculatePlaybackSettings(
 	const FBIBossPatternHit& Hit, const UAnimMontage* PreviousMontage, double SecondsUntilHit)
 {
 	FPlaybackSettings Settings;
 	const UAnimSequenceBase& Sequence = *Hit.Sequence;
-	Settings.PlayRate = Hit.PlayRate;
-	if (Hit.bAutoSyncToBeat)
+	// 패턴에서 끈 타격은 정한 배속, 측정용으로 끈 타격은 원본 속도로 처음부터 재생한다.
+	Settings.PlayRate = Hit.bAutoSyncToBeat ? 1.f : Hit.PlayRate;
+	if (UsesAutoSync(Hit))
 	{
 		const float ContactTime = FMath::Clamp(Hit.ContactTime, 0.01f, Sequence.GetPlayLength());
 		Settings.PlayRate = FMath::Min(Hit.MaxPlayRate, static_cast<float>(ContactTime / SecondsUntilHit));
