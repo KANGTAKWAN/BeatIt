@@ -12,8 +12,11 @@ DEFINE_LOG_CATEGORY_STATIC(LogBIMatch, Log, All);
 
 namespace
 {
-	/** 재도전으로 다시 연 레벨에 붙는 옵션. 있으면 타이틀을 건너뛴다. */
-	const TCHAR* RestartOption = TEXT("Restart");
+	/**
+	 * 재도전으로 다시 연 레벨에 붙는 옵션. 있으면 타이틀을 건너뛴다.
+	 * "Restart"는 쓰면 안 된다: 엔진(UEngine::Browse)이 예약한 이름이라 URL을 직전 URL로 바꿔 옵션이 사라진다.
+	 */
+	const TCHAR* RetryOption = TEXT("Retry");
 }
 
 ABIGameMode::ABIGameMode()
@@ -28,7 +31,7 @@ void ABIGameMode::StartPlay()
 	Super::StartPlay();
 
 	// 타이틀은 아레나 위에 덮는 UI다. 레벨이 이미 로드되어 있어 시작 버튼을 누르면 바로 시작한다.
-	if (UGameplayStatics::HasOption(OptionsString, RestartOption))
+	if (UGameplayStatics::HasOption(OptionsString, RetryOption))
 	{
 		StartMatch();
 		return;
@@ -67,9 +70,8 @@ void ABIGameMode::RestartMatch()
 		return;
 	}
 	UE_LOG(LogBIMatch, Log, TEXT("재도전: 레벨 재로드"));
-	// 현재 맵을 "?Restart"로 다시 연다 → 모든 액터·상태가 처음부터, 타이틀 없이 바로 시작.
-	// (AGameMode::RestartGame과 같은 동작. AGameModeBase에는 그 함수가 없다.)
-	GetWorld()->ServerTravel(FString::Printf(TEXT("?%s"), RestartOption), /*bAbsolute=*/false);
+	// 현재 맵을 "?Retry"로 다시 연다 → 모든 액터·상태가 처음부터, 타이틀 없이 바로 시작.
+	GetWorld()->ServerTravel(FString::Printf(TEXT("?%s"), RetryOption), /*bAbsolute=*/false);
 }
 
 void ABIGameMode::ReturnToTitle()
