@@ -27,6 +27,8 @@ void UBIBossRollingChargeAbility::OnWindupStarted(ABIBossCharacter& Boss, APawn&
 		- Boss.GetSimpleCollisionRadius() - Target.GetSimpleCollisionRadius();
 	bCharging = ChargeDistance > 0.0;
 	bContactedTarget = false;
+	RollStopBeat = -1.0;
+	RollStopReason = bCharging ? TEXT("none") : TEXT("no distance");
 	VisualBeat = -1.0;
 	RollFire = Boss.ShowRollFire();
 	if (UBIRhythmSubsystem* Rhythm = GetAttackRhythm(); Rhythm && !BeatUpdateHandle.IsValid())
@@ -37,8 +39,29 @@ void UBIBossRollingChargeAbility::OnWindupStarted(ABIBossCharacter& Boss, APawn&
 
 bool UBIBossRollingChargeAbility::ResolveMovementContact()
 {
+	// 측정: 타격 박 직전까지 화면에서 실제로 간 거리(마지막 확정 이동 전).
+	const ABIBossCharacter* LogBoss = GetAttackBoss();
+	const double TravelBeforeResolve = LogBoss
+		? FVector::DotProduct(LogBoss->GetActorLocation() - ChargeOrigin, ChargeDirection) : 0.0;
+
 	// Resolve the last step before the shared hit test, even between audio updates.
 	UpdateCharge(ChargeHitBeat);
+
+	// 측정: 타격 박에서 계획 거리와 실제 이동, 레인에서 벗어난 거리, 타깃과의 거리, 멈춘 박과 이유.
+	if (const UBIRhythmSubsystem* Rhythm = GetAttackRhythm(); Rhythm && LogBoss)
+	{
+		const FVector Offset = LogBoss->GetActorLocation() - ChargeOrigin;
+		const double Travelled = FVector::DotProduct(Offset, ChargeDirection);
+		const double LaneOffset = (Offset - ChargeDirection * Travelled).Size2D();
+		const APawn* Target = GetAttackTarget();
+		const double TargetGap = Target ? FVector::Dist2D(LogBoss->GetActorLocation(), Target->GetActorLocation())
+			- LogBoss->GetSimpleCollisionRadius() - Target->GetSimpleCollisionRadius() : -1.0;
+		const double MsPerBeat = Rhythm->GetSecondsPerBeat() * 1000.0;
+		UE_LOG(LogBIBossAttack, Verbose,
+			TEXT("Boss roll resolved at beat %.3f (target %.3f): stopped %.1f ms from target (%s), planned %.1f cm, travelled %.1f cm (before final step %.1f cm), lane offset %.1f cm, target gap %.1f cm, contact %d"),
+			Rhythm->GetSmoothBeat(), ChargeHitBeat, RollStopBeat >= 0.0 ? (RollStopBeat - ChargeHitBeat) * MsPerBeat : 0.0,
+			RollStopReason, ChargeDistance, Travelled, TravelBeforeResolve, LaneOffset, TargetGap, bContactedTarget ? 1 : 0);
+	}
 	// Keep the visual alive independently of attack recovery and damage ticks.
 	if (UBIRhythmSubsystem* Rhythm = GetAttackRhythm();
 		Rhythm && RollFire && AttackPattern && AttackPattern->BossFireLingerBeats > 0.0)
@@ -130,6 +153,11 @@ void UBIBossRollingChargeAbility::UpdateCharge(double CurrentBeat)
 		bContactedTarget = Block.bBlockingHit ? Block.GetActor() == Target
 			: Delta.SizeSquared2D() + FMath::Square(VerticalGap) <= FMath::Square(Clearance + 2.0);
 		bCharging = false;
+		// 측정: 멈춘 시각(보정된 시계)과 이유
+		const UBIRhythmSubsystem* Rhythm = GetAttackRhythm();
+		RollStopBeat = Rhythm ? Rhythm->GetSmoothBeat() : CurrentBeat;
+		RollStopReason = Block.bBlockingHit ? (Block.GetActor() == Target ? TEXT("blocked by target") : TEXT("blocked"))
+			: Step >= Gap ? TEXT("reached target") : TEXT("full distance");
 	}
 }
 

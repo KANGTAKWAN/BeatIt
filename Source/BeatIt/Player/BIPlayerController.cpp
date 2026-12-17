@@ -1,7 +1,12 @@
 #include "Player/BIPlayerController.h"
 
 #include "AbilitySystemComponent.h"
+#include "Boss/BIBossCharacter.h"
 #include "Character/BICharacterBase.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GAS/Abilities/BIBossAttackAbility.h"
+#include "TimerManager.h"
 #include "EnhancedInputComponent.h"
 #include "Game/BIGameState.h"
 #include "GAS/BIGameplayTags.h"
@@ -138,6 +143,106 @@ void ABIPlayerController::BIDebugInvulnerable(bool bEnabled)
 	const TCHAR* Status = bEnabled ? TEXT("ON") : TEXT("OFF");
 	UE_LOG(LogBIUI, Log, TEXT("BI debug invulnerability: %s"), Status);
 	ClientMessage(FString::Printf(TEXT("BI debug invulnerability: %s"), Status));
+#endif
+}
+
+void ABIPlayerController::BIDebugRollTest(float IntervalSeconds)
+{
+#if !UE_BUILD_SHIPPING
+	GetWorldTimerManager().ClearTimer(DebugRollTestTimer);
+	if (UAbilitySystemComponent* BossASC = RollTestBossASC.Get())
+	{
+		BossASC->OnAbilityEnded.Remove(RollTestAbilityEndedHandle);
+	}
+	RollTestBossASC.Reset();
+	RollTestAbilityEndedHandle.Reset();
+	if (IntervalSeconds > 0.f)
+	{
+		// 보스가 아직 준비되지 않았을 수 있으니, 찾을 때까지 IntervalSeconds마다 연결을 시도한다.
+		GetWorldTimerManager().SetTimer(DebugRollTestTimer, this, &ABIPlayerController::BindRollTestToBoss, IntervalSeconds, true);
+		BindRollTestToBoss();
+	}
+	ClientMessage(FString::Printf(TEXT("BI debug roll test: %.2f s"), IntervalSeconds));
+#endif
+}
+
+void ABIPlayerController::BindRollTestToBoss()
+{
+#if !UE_BUILD_SHIPPING
+	if (RollTestBossASC.IsValid())
+	{
+		GetWorldTimerManager().ClearTimer(DebugRollTestTimer);
+		return;
+	}
+	for (TActorIterator<ABIBossCharacter> It(GetWorld()); It; ++It)
+	{
+		if (UAbilitySystemComponent* BossASC = It->GetAbilitySystemComponent())
+		{
+			// 보스의 공격이 끝나는 바로 그 순간에 옮긴다. 다음 공격을 고르기 전이라, 보스가 다가와 구르기를 고를 수 있다.
+			RollTestBossASC = BossASC;
+			RollTestAbilityEndedHandle = BossASC->OnAbilityEnded.AddUObject(this, &ABIPlayerController::HandleBossAbilityEndedForRollTest);
+			GetWorldTimerManager().ClearTimer(DebugRollTestTimer);
+			UE_LOG(LogBIUI, Log, TEXT("BI debug roll test bound to %s"), *It->GetName());
+			return;
+		}
+	}
+#endif
+}
+
+void ABIPlayerController::HandleBossAbilityEndedForRollTest(const FAbilityEndedData& Data)
+{
+#if !UE_BUILD_SHIPPING
+	if (Data.AbilityThatEnded && Data.AbilityThatEnded->IsA<UBIBossAttackAbility>())
+	{
+		MoveAwayForRollTest();
+	}
+#endif
+}
+
+void ABIPlayerController::MoveAwayForRollTest()
+{
+#if !UE_BUILD_SHIPPING
+	APawn* PlayerPawn = GetPawn();
+	const UAbilitySystemComponent* BossASC = RollTestBossASC.Get();
+	const AActor* Boss = BossASC ? BossASC->GetAvatarActor() : nullptr;
+	if (!PlayerPawn || !Boss)
+	{
+		return;
+	}
+	// 보스와 플레이어 사이에 벽이 끼지 않는 방향을 고른다. 플레이어 쪽 방향부터 45도씩 돌려 보고,
+	// 보스에서 그 자리까지 정적 지형(벽)에 막히지 않는 첫 방향을 쓴다(벽 너머로 옮기면 돌진이 벽에 막힌다).
+	constexpr double MoveDistance = 600.0;
+	FVector Away = PlayerPawn->GetActorLocation() - Boss->GetActorLocation();
+	Away.Z = 0.0;
+	if (!Away.Normalize())
+	{
+		Away = Boss->GetActorForwardVector().GetSafeNormal2D();
+	}
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BIRollTestMove), false, Boss);
+	Params.AddIgnoredActor(PlayerPawn);
+	// 캡슐 여유(약 1m)까지 비어 있어야 도착한 뒤 벽에 붙지 않는다.
+	const double ClearDistance = MoveDistance + 100.0;
+	bool bFound = false;
+	FVector NewLocation = FVector::ZeroVector;
+	for (int32 Step = 0; Step < 8 && !bFound; ++Step)
+	{
+		const FVector Direction = Away.RotateAngleAxis(45.0 * Step, FVector::UpVector);
+		const FVector From = Boss->GetActorLocation();
+		FHitResult WallHit;
+		if (!GetWorld()->LineTraceSingleByChannel(WallHit, From, From + Direction * ClearDistance, ECC_WorldStatic, Params))
+		{
+			NewLocation = From + Direction * MoveDistance;
+			bFound = true;
+		}
+	}
+	if (!bFound)
+	{
+		UE_LOG(LogBIUI, Warning, TEXT("BI debug roll test found no open direction around the boss"));
+		return;
+	}
+	NewLocation.Z = PlayerPawn->GetActorLocation().Z;
+	PlayerPawn->SetActorLocation(NewLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	UE_LOG(LogBIUI, Log, TEXT("BI debug roll test moved player to %s"), *NewLocation.ToCompactString());
 #endif
 }
 

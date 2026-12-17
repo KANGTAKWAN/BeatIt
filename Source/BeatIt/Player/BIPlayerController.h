@@ -35,6 +35,10 @@ public:
 	UFUNCTION(Exec)
 	void BIDebugInvulnerable(bool bEnabled);
 
+	/** 개발 빌드 측정용: 보스의 공격이 끝날 때마다 플레이어를 보스에게서 600cm 떨어뜨려 구르기 돌진을 유도한다. 0보다 크면 켜고(보스를 찾을 때까지 그 간격으로 다시 시도), 0이면 끈다. */
+	UFUNCTION(Exec)
+	void BIDebugRollTest(float IntervalSeconds);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void OnPossess(APawn* InPawn) override;
@@ -63,6 +67,14 @@ protected:
 
 private:
 	void SetDebugInvulnerabilityTarget(UAbilitySystemComponent* ASC);
+
+	/** BIDebugRollTest: 보스의 ASC를 찾아 공격 종료에 연결한다. */
+	void BindRollTestToBoss();
+	void HandleBossAbilityEndedForRollTest(const struct FAbilityEndedData& Data);
+	void MoveAwayForRollTest();
+	FTimerHandle DebugRollTestTimer;
+	TWeakObjectPtr<UAbilitySystemComponent> RollTestBossASC;
+	FDelegateHandle RollTestAbilityEndedHandle;
 	TWeakObjectPtr<UAbilitySystemComponent> DebugInvulnerabilityTarget;
 
 	/** HUD를 처음 요청받을 때 만들어 화면에 붙인다. 빙의·보스 등록 중 먼저 오는 쪽이 만든다. */

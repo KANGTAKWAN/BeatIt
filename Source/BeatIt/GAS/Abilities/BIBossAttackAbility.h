@@ -104,7 +104,20 @@ private:
 	UFUNCTION()
 	void HandleWindupLanded(const FHitResult& Hit);
 
+	/** 점프 중 매 틱 보스 높이를 기록한다(측정 로그의 최고 높이). */
+	void TrackJumpApex(double CurrentBeat);
+
 	TOptional<float> OriginalGravityScale;
+
+	/** 착지 측정용: 이번 점프의 타격 박, 이륙 박, 이륙 높이, 최고 높이, 높이 배수, 이륙 속도 */
+	FDelegateHandle JumpApexHandle;
+	double JumpHitBeat = 0.0;
+	double JumpStartBeat = 0.0;
+	double JumpStartZ = 0.0;
+	double JumpApexZ = 0.0;
+	float JumpHeightMultiplier = 1.f;
+	float JumpLaunchSpeed = 0.f;
+	bool bJumpInFlight = false;
 };
 
 UCLASS()
@@ -139,4 +152,8 @@ private:
 	double ChargeDistance = 0.0;
 	bool bCharging = false;
 	bool bContactedTarget = false;
+
+	/** 도착 측정용: 돌진이 멈춘 박(보정된 시계)과 멈춘 이유 */
+	double RollStopBeat = -1.0;
+	const TCHAR* RollStopReason = TEXT("none");
 };
